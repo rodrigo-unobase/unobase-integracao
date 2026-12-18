@@ -1,0 +1,18 @@
+{
+  "name": "@unobase/componentes",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Componentes Alpine do Unobase Imóveis para sites de imobiliárias (busca, resultados, mapa de ocupação, calendário, preço, galeria).",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node testes/navegador.mjs"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "alpinejs": "^3.17.6",
+    "esbuild": "^0.25.12",
+    "playwright-core": "^1.66.0",
+    "tailwindcss": "^4.3.5"
+  }
+}

@@ -1,0 +1,49 @@
+Licença de uso da Integração do Unobase Imóveis
+Versão 1.0, de 18 de dezembro de 2026
+
+Copyright (c) 2026 Unobase. Todos os direitos reservados.
+
+Este pacote (conector PHP, componentes, plugin WordPress, exemplos e guia, chamados aqui de "Software") é
+disponibilizado pela Unobase para ligar sites ao sistema Unobase Imóveis.
+
+1. O QUE É PERMITIDO
+   Qualquer pessoa ou empresa pode, sem pagar à Unobase por esta licença:
+   a) baixar, instalar e usar o Software em sites próprios ou de clientes;
+   b) alterar o Software (inclusive o HTML e o CSS dos componentes) para adaptá-lo a esses sites;
+   c) cobrar dos seus clientes pelo trabalho de criar, instalar, adaptar e manter esses sites.
+
+2. CONDIÇÃO
+   O Software, alterado ou não, só pode ser usado para exibir dados vindos do Unobase Imóveis, por meio de uma chave
+   de API emitida pelo Unobase Imóveis. É proibido usá-lo, no todo ou em parte, com outro sistema ou outra fonte de
+   dados.
+
+3. O QUE NÃO É PERMITIDO
+   a) vender, licenciar ou distribuir o Software como produto próprio, isoladamente ou como parte de outro produto
+      que não seja um site ligado ao Unobase Imóveis;
+   b) remover ou alterar este aviso de licença e os avisos de direitos autorais;
+   c) usar o Software para contornar, testar sem autorização ou sobrecarregar a segurança e os limites da API do
+      Unobase Imóveis.
+
+4. CHAVES E DADOS
+   Esta licença não dá acesso ao Unobase Imóveis. O acesso depende de uma chave de API emitida pela imobiliária
+   cliente, nos termos do contrato dela com a Unobase. Os dados exibidos pertencem à imobiliária.
+
+5. MARCAS
+   "unobase" e "unobase imóveis" são marcas da Unobase. Esta licença não autoriza o uso das marcas, a não ser para
+   dizer, de forma verdadeira, que um site é integrado ao Unobase Imóveis.
+
+6. GARANTIA E RESPONSABILIDADE
+   O Software é fornecido "como está", sem garantia de qualquer tipo. Nos limites da lei, a Unobase não responde por
+   danos decorrentes do uso do Software, de alterações feitas por terceiros ou de sua instalação.
+
+7. FIM DA LICENÇA
+   O descumprimento desta licença a encerra automaticamente. A Unobase pode publicar novas versões desta licença; cada
+   versão do Software segue a licença que a acompanha.
+
+8. COMPONENTES DE TERCEIROS
+   O arquivo dist/unobase.js inclui o Alpine.js e partes do Vue (@vue/reactivity e @vue/shared), e o
+   dist/unobase-tailwind.css é gerado pelo Tailwind CSS, todos sob a licença MIT. Os avisos estão em
+   dist/AVISOS-TERCEIROS.txt e no próprio CSS, e seguem as licenças deles, não esta.
+
+9. FORO
+   Esta licença segue as leis da República Federativa do Brasil. Fica eleito o foro da comarca de Caldas Novas-GO.

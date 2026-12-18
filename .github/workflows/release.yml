@@ -1,0 +1,82 @@
+# Versão nova: ao receber uma tag vX.Y.Z, roda a CI inteira, gera os pacotes e publica a Release com os zips.
+#   git tag v1.0.0 && git push origin v1.0.0
+# A tag tem que ser igual à versão do js/package.json (e o empacotar confere as demais). Tag com hífen
+# (v1.1.0-beta.1) vira pré-lançamento, que não aparece como "latest" nos links de download.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    uses: ./.github/workflows/ci.yml
+
+  publicar:
+    needs: testes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: js/package-lock.json
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: zip
+          coverage: none
+
+      - name: A tag é a versão do pacote
+        run: |
+          versao=$(node -p "require('./js/package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$versao" ]; then
+            echo "::error::A tag $GITHUB_REF_NAME não bate com a versão $versao do js/package.json."
+            exit 1
+          fi
+          echo "VERSAO=$versao" >> "$GITHUB_ENV"
+
+      - name: Build dos componentes
+        working-directory: js
+        run: |
+          npm ci
+          npm run build
+
+      - name: Arquivos gerados em dia
+        run: |
+          if ! git diff --exit-code -- js/dist php/dist wordpress/unobase/conector; then
+            echo "::error::Os arquivos gerados no commit da tag estão desatualizados. Rode o build e faça outro commit."
+            exit 1
+          fi
+
+      - name: Pacotes
+        run: php scripts/empacotar.php
+
+      - name: Notas da versão (changelog do readme.txt do plugin)
+        run: |
+          awk -v titulo="= $VERSAO =" '$0 == titulo { achou = 1; next } /^= / { achou = 0 } achou' wordpress/unobase/readme.txt > notas.md
+          {
+            echo
+            echo "## Downloads"
+            echo
+            echo "- **unobase-integracao.zip**: kit completo (guia, site de exemplo, conector PHP e plugin WordPress)"
+            echo "- **unobase.zip**: plugin WordPress (Plugins › Adicionar novo › Enviar plugin)"
+            echo "- **unobase-conector-php.zip**: conector para sites em PHP"
+            echo
+            echo "Confira os arquivos com o SHA256SUMS. Guia: docs/README.md."
+          } >> notas.md
+
+      - name: Publicar a Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previa=""
+          case "$VERSAO" in *-*) previa="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" pacotes/"$VERSAO"/*.zip pacotes/"$VERSAO"/SHA256SUMS \
+            --title "$VERSAO" --notes-file notas.md --verify-tag $previa

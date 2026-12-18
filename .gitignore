@@ -1,0 +1,4 @@
+node_modules/
+js/dist/.tailwind.css
+exemplos/php/config.local.php
+pacotes/

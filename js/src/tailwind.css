@@ -1,0 +1,4 @@
+/* Tema Tailwind do Unobase: só as classes usadas pelos componentes, com o prefixo unb: (sem reset da página). */
+@import "tailwindcss/theme.css" prefix(unb);
+@import "tailwindcss/utilities.css" prefix(unb);
+@source "./";

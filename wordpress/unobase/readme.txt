@@ -1,0 +1,32 @@
+=== Unobase Imóveis ===
+Tags: imobiliária, temporada, aluguel, reservas
+Requires at least: 5.8
+Tested up to: 6.8
+Requires PHP: 7.4
+Stable tag: 1.0.0
+License: Proprietária (uso para integrar sites ao Unobase Imóveis; veja o arquivo LICENSE)
+
+Mostra no site as unidades, os dias livres e os preços da imobiliária no Unobase Imóveis.
+
+== Description ==
+
+Busca, listagem com abas Disponíveis/Locados, mapa de ocupação, calendário, preço do período e galeria da unidade,
+por shortcodes. Os dados vêm do Unobase pelo servidor do site, com a chave de API da imobiliária: o navegador do
+visitante nunca vê a chave.
+
+== Installation ==
+
+1. Envie a pasta `unobase` para `wp-content/plugins/` (ou Plugins › Adicionar novo › Enviar plugin, com o .zip) e ative.
+2. Em Configurações › Unobase, informe o endereço da imobiliária no Unobase e a chave de API (ou, melhor, no
+   `wp-config.php`: `define('UNOBASE_ENDERECO', 'https://...');` e `define('UNOBASE_CHAVE', 'unb_live_...');`).
+3. Clique em **Testar conexão** no site de produção: a primeira chamada instala a chave naquele servidor.
+4. Crie a página de imóveis com `[unobase_busca_avancada]` e `[unobase_listagem]`, e a página da unidade com
+   `[unobase_galeria]`, `[unobase_calendario]` e `[unobase_preco]`. Escolha as duas em Configurações › Unobase.
+5. Nas outras páginas (início, empreendimentos): `[unobase_busca_avancada]` e `[unobase_redirecione]`.
+
+O guia completo fica em docs/ do pacote de integração do Unobase.
+
+== Changelog ==
+
+= 1.0.0 =
+* Primeira versão: busca, busca avançada, listagem, redirecionamento, resultados, mapa, calendário, preço e galeria.

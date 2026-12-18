@@ -1,0 +1,16 @@
+{
+    "name": "unobase/conector",
+    "description": "Conector do Unobase Imóveis para sites em PHP: dados da temporada (unidades, disponibilidade, preços) e componentes prontos.",
+    "type": "library",
+    "keywords": ["unobase", "imobiliaria", "temporada", "aluguel", "disponibilidade"],
+    "license": "proprietary",
+    "require": {
+        "php": ">=7.4",
+        "ext-curl": "*",
+        "ext-json": "*"
+    },
+    "autoload": {
+        "psr-4": { "Unobase\\Conector\\": "php/src/" }
+    },
+    "bin": ["php/bin/unobase-testar"]
+}

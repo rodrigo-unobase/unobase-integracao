@@ -1,0 +1,86 @@
+# CI da integração do Unobase: conector e plugin em todas as versões de PHP aceitas, componentes e pacotes.
+# Os testes no navegador (js/testes/*.mjs) precisam de um Unobase com dados e ficam fora da CI: rode antes da versão.
+name: CI
+
+on:
+  push:
+    branches: ['**']   # as tags v* passam pelo release.yml, que chama esta mesma CI
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  php:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.0', '8.1', '8.2', '8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: curl, json, openssl, zip
+          coverage: none
+          ini-values: error_reporting=-1, display_errors=On
+      - name: Sintaxe
+        run: find php wordpress exemplos scripts -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Testes do conector
+        run: php php/tests/run.php
+      - name: Testes do plugin WordPress
+        run: php wordpress/tests/run.php
+
+  compatibilidade:
+    name: Compatibilidade com PHP 7.4+
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer
+      - name: PHPCompatibility
+        run: |
+          composer global config allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
+          composer global require --quiet phpcompatibility/php-compatibility:^9.3 dealerdirect/phpcodesniffer-composer-installer
+          "$(composer global config bin-dir --absolute --quiet)/phpcs" -p --standard=PHPCompatibility --runtime-set testVersion 7.4- --extensions=php php wordpress exemplos scripts
+      - name: composer.json (Packagist e zip do conector)
+        run: |
+          composer validate --strict --no-check-version
+          composer validate --strict --no-check-version php/composer.json
+
+  componentes-e-pacotes:
+    name: Componentes e pacotes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: js/package-lock.json
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: zip
+          coverage: none
+      - name: Build dos componentes
+        working-directory: js
+        run: |
+          npm ci
+          npm run build
+      # Os arquivos gerados (js/dist, php/dist e o conector dentro do plugin) vão no repositório: têm que estar em dia.
+      - name: Arquivos gerados em dia
+        run: git diff --exit-code -- js/dist php/dist wordpress/unobase/conector || (echo "Rode 'cd js && npm run build' e faça o commit dos arquivos gerados." && exit 1)
+      - name: Pacotes
+        run: php scripts/empacotar.php
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pacotes
+          path: pacotes/
+          retention-days: 30

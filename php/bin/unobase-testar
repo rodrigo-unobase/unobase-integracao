@@ -1,0 +1,18 @@
+#!/usr/bin/env php
+<?php
+
+// Testar conexão pela linha de comando, NO SERVIDOR DO SITE (a 1ª chamada instala a chave e grava o IP deste servidor).
+//   UNOBASE_ENDERECO=https://... UNOBASE_CHAVE=unb_live_... php bin/unobase-testar
+foreach (array(__DIR__ . '/../autoload.php', __DIR__ . '/../../../autoload.php') as $arquivo) {
+    if (is_file($arquivo)) {
+        require $arquivo;
+        break;
+    }
+}
+
+$resultado = Unobase\Conector\Unobase::testarConexao();
+foreach ($resultado['passos'] as $passo) {
+    echo ($passo['ok'] ? '[ok]    ' : '[falha] ') . $passo['passo'] . ': ' . $passo['detalhe'] . PHP_EOL;
+}
+echo PHP_EOL . $resultado['mensagem'] . PHP_EOL;
+exit($resultado['ok'] ? 0 : 1);

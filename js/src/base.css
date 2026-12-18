@@ -1,0 +1,93 @@
+/* Unobase: estrutura comum a todos os temas (classes unb-*). Cor principal: --unobase-cor (o site pode trocar). */
+:root { --unobase-cor: #1e3a8a; --unobase-livre: #16a34a; --unobase-ocupado: #e5e7eb; }
+[x-cloak] { display: none !important; }
+.unb-componente { box-sizing: border-box; font-size: 15px; line-height: 1.4; }
+.unb-componente *, .unb-componente *::before, .unb-componente *::after { box-sizing: border-box; }
+.unb-componente img { max-width: 100%; display: block; }
+.unb-pilha { display: flex; flex-direction: column; gap: .75rem; }
+.unb-linha { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.unb-grade-campos { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); align-items: end; }
+.unb-grade-cards { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.unb-card-imagem { display: block; aspect-ratio: 4 / 3; background: #f3f4f6; overflow: hidden; }
+.unb-card-imagem img { width: 100%; height: 100%; object-fit: cover; }
+.unb-sem-foto { display: flex; height: 100%; align-items: center; justify-content: center; color: #9ca3af; font-size: .85rem; }
+.unb-card a { color: inherit; text-decoration: none; }
+.unb-preco strong { font-size: 1.15rem; }
+.unb-carregando { opacity: .55; pointer-events: none; transition: opacity .15s; }
+.unb-esqueleto { min-height: 120px; border-radius: .75rem; background: linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%); background-size: 200% 100%; animation: unb-brilho 1.2s infinite; }
+@keyframes unb-brilho { to { background-position: -200% 0; } }
+.unb-navegacao { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
+
+/* Mapa de ocupação */
+.unb-mapa-rolagem { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.unb-mapa { border-collapse: collapse; font-size: .75rem; min-width: 100%; }
+.unb-mapa th, .unb-mapa td { border: 1px solid #e5e7eb; padding: 0; text-align: center; }
+.unb-mapa thead th { padding: .2rem 0; min-width: 1.6rem; font-weight: 600; }
+.unb-mapa thead th small { display: block; font-weight: 400; color: #6b7280; }
+.unb-mapa td { height: 1.6rem; }
+.unb-mapa .unb-mapa-ref { position: sticky; left: 0; background: #fff; padding: .15rem .5rem; text-align: left; white-space: nowrap; z-index: 1; }
+.unb-mapa .unb-fds { background: #f9fafb; }
+.unb-mapa .unb-hoje { outline: 2px solid var(--unobase-cor); outline-offset: -2px; }
+.unb-legenda { display: flex; flex-wrap: wrap; gap: .35rem .9rem; font-size: .8rem; margin-top: .5rem; }
+.unb-legenda span { display: inline-flex; align-items: center; gap: .3rem; }
+.unb-legenda i { display: inline-block; width: .85rem; height: .85rem; border: 1px solid #d1d5db; border-radius: 2px; }
+
+/* Calendário */
+.unb-meses { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.unb-mes-nome { text-align: center; font-weight: 700; margin-bottom: .35rem; }
+.unb-dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.unb-dias .unb-semana { text-align: center; font-size: .7rem; color: #6b7280; font-weight: 600; padding-bottom: .15rem; }
+.unb-dia { appearance: none; border: 0; border-radius: .35rem; padding: .45rem 0; font: inherit; font-size: .85rem; cursor: pointer; background: #f0fdf4; color: #14532d; }
+.unb-dia:disabled { cursor: not-allowed; }
+.unb-dia-ocupado { background: var(--unobase-ocupado); color: #9ca3af; text-decoration: line-through; }
+.unb-dia-tarde { background: linear-gradient(135deg, var(--unobase-ocupado) 50%, #f0fdf4 50%); }
+.unb-dia-passado { background: transparent; color: #d1d5db; }
+.unb-dia-intervalo { background: color-mix(in srgb, var(--unobase-cor) 18%, white); color: #111827; }
+.unb-dia-escolhido { background: var(--unobase-cor); color: #fff; font-weight: 700; }
+.unb-dia-vazio { visibility: hidden; }
+
+/* Galeria */
+.unb-galeria-principal { position: relative; aspect-ratio: 16 / 10; background: #f3f4f6; border-radius: .75rem; overflow: hidden; }
+.unb-galeria-principal img { width: 100%; height: 100%; object-fit: cover; }
+.unb-galeria-seta { position: absolute; top: 50%; transform: translateY(-50%); border: 0; width: 2.4rem; height: 2.4rem; border-radius: 999px; background: rgba(255,255,255,.9); font-size: 1.3rem; cursor: pointer; }
+.unb-galeria-seta.unb-anterior { left: .5rem; } .unb-galeria-seta.unb-proxima { right: .5rem; }
+.unb-galeria-contador { position: absolute; right: .5rem; bottom: .5rem; background: rgba(0,0,0,.6); color: #fff; font-size: .75rem; padding: .1rem .5rem; border-radius: 999px; }
+.unb-miniaturas { display: flex; gap: .35rem; overflow-x: auto; padding-top: .35rem; }
+.unb-miniaturas button { flex: 0 0 auto; width: 4.5rem; aspect-ratio: 4 / 3; padding: 0; border: 2px solid transparent; border-radius: .35rem; overflow: hidden; cursor: pointer; background: #f3f4f6; }
+.unb-miniaturas button[aria-current="true"] { border-color: var(--unobase-cor); }
+.unb-miniaturas img { width: 100%; height: 100%; object-fit: cover; }
+.unb-caracteristicas { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0; margin: 0; list-style: none; }
+.unb-caracteristicas li { background: #f3f4f6; border-radius: 999px; padding: .15rem .6rem; font-size: .8rem; }
+.unb-html :where(p, ul, ol) { margin: 0 0 .6rem; }
+.unb-atencao { border-left: 4px solid #facc15; background: #fefce8; padding: .6rem .8rem; border-radius: .35rem; }
+.unb-video { aspect-ratio: 16 / 9; width: 100%; border: 0; border-radius: .75rem; }
+
+/* Busca avançada: 12 colunas na tela larga, 2 no meio, 1 no celular */
+.unb-avancada { display: grid; gap: .75rem; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: end; }
+.unb-avancada > * { grid-column: span 12; min-width: 0; }
+.unb-acoes { display: flex; gap: .5rem; }
+.unb-acoes > * { flex: 1 1 0; }
+@media (min-width: 640px) { .unb-avancada > * { grid-column: span 6; } .unb-avancada > .unb-c6, .unb-avancada > .unb-c4 { grid-column: span 12; } }
+@media (min-width: 1024px) {
+  .unb-avancada > .unb-c6 { grid-column: span 6; } .unb-avancada > .unb-c4 { grid-column: span 4; }
+  .unb-avancada > .unb-c3 { grid-column: span 3; } .unb-avancada > .unb-c2 { grid-column: span 2; }
+}
+
+/* Listagem */
+.unb-ponto { display: inline-block; width: .5rem; height: .5rem; border-radius: 999px; }
+.unb-ordem { display: flex; align-items: center; gap: .5rem; }
+.unb-cartao { display: flex; flex-direction: column; }
+.unb-cartao-locado { border-color: #fca5a5 !important; }
+.unb-cartao-locado .unb-card-imagem { opacity: .6; }
+.unb-cartao-topo { position: relative; }
+.unb-cartao-selo { position: absolute; left: .75rem; top: .75rem; }
+.unb-cartao-corpo { flex: 1; display: flex; flex-direction: column; gap: .6rem; }
+.unb-periodo { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; background: #f9fafb; border-radius: .5rem; padding: .6rem; font-size: .75rem; color: #4b5563; }
+.unb-periodo div { display: flex; flex-direction: column; gap: .1rem; }
+.unb-periodo strong { font-size: .85rem; color: #111827; }
+.unb-cartao-rodape { margin-top: auto; display: flex; flex-direction: column; gap: .6rem; }
+.unb-cartao-rodape .unb-preco { display: flex; flex-direction: column; gap: .1rem; }
+.unb-cartao-rodape .unb-preco strong { font-size: 1.35rem; }
+.unb-aviso-locado { margin: 0; background: #fef2f2; color: #991b1b; border-radius: .5rem; padding: .6rem .75rem; font-size: .8rem; line-height: 1.35; }
+.unb-paginacao { display: flex; justify-content: center; padding-top: .5rem; }
+.unb-paginacao ul > li:not(:last-child) > button { border-right: 1px solid #d1d5db; }
