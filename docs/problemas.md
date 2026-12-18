@@ -31,7 +31,6 @@ o `request_id`.
 | `instalacao_expirada` | A chave não foi instalada em até 72 horas | A imobiliária usa **Rotacionar**; rode o Testar conexão logo em seguida |
 | `escopo_insuficiente` | A chave não tem permissão para esse dado | A imobiliária gera uma chave com as três permissões |
 | `plano_vencido`, `sem_creditos`, `sistema_inativo` | Situação do plano da imobiliária no Unobase | A imobiliária precisa falar com o Unobase. Nada a fazer no site |
-| `integracao_nativa` | O site dessa imobiliária já é integrado direto ao Unobase (sem API) | Não instale o conector para essa imobiliária. Confirme com o Unobase |
 | `limite_excedido` | Mais de 60 chamadas por minuto | Espere um minuto. Se acontece com frequência, o cache não está funcionando: confira a `pasta_cache` (PHP) ou o cache de objetos (WordPress) |
 
 ## Os componentes não aparecem (espaço em branco)

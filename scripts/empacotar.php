@@ -14,6 +14,10 @@ set_error_handler(function ($nivel, $mensagem, $arquivo, $linha) {
     throw new ErrorException($mensagem, 0, $nivel, $arquivo, $linha);
 });
 
+// Zip guarda a data na hora local de quem gera: tudo em UTC para o pacote sair igual aqui e na CI.
+putenv('TZ=UTC');
+date_default_timezone_set('UTC');
+
 $raiz = dirname(__DIR__);
 $problemas = array();
 
@@ -148,7 +152,7 @@ function zipar(string $destino, array $entradas): void
     if ($zip->open($destino, ZipArchive::CREATE) !== true) {
         throw new RuntimeException("não consegui criar {$destino}");
     }
-    $data = mktime(0, 0, 0, 1, 1, 2026);
+    $data = gmmktime(0, 0, 0, 1, 1, 2026);
     foreach ($entradas as $nome => $origem) {
         $zip->addFile($origem, $nome);
         if (method_exists($zip, 'setMtimeName')) {

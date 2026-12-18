@@ -21,7 +21,6 @@ final class Diagnostico
         'plano_vencido' => 'O plano da imobiliária no Unobase não está vigente. A imobiliária precisa falar com o Unobase.',
         'sem_creditos' => 'A imobiliária está sem créditos para a API. A imobiliária precisa falar com o Unobase.',
         'sistema_inativo' => 'O sistema da imobiliária está suspenso no Unobase. A imobiliária precisa falar com o Unobase.',
-        'integracao_nativa' => 'O site desta imobiliária já é integrado direto ao Unobase e não usa a API nem este conector.',
         'limite_excedido' => 'Chamadas demais por minuto. Espere um minuto; em produção o cache do conector evita isso.',
     );
 
