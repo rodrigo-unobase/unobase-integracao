@@ -17,7 +17,7 @@ namespace Unobase\Conector;
  */
 final class Unobase
 {
-    const VERSAO = '1.0.0';
+    const VERSAO = '1.0.1';
 
     const TEMAS = array('tailwind', 'bootstrap4', 'bootstrap5');
 

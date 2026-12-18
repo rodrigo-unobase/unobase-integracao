@@ -1,6 +1,6 @@
 {
   "name": "@unobase/componentes",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Componentes Alpine do Unobase Imóveis para sites de imobiliárias (busca, resultados, mapa de ocupação, calendário, preço, galeria).",
   "type": "module",

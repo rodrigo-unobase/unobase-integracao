@@ -3,7 +3,7 @@ Tags: imobiliária, temporada, aluguel, reservas
 Requires at least: 5.8
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: Proprietária (uso para integrar sites ao Unobase Imóveis; veja o arquivo LICENSE)
 
 Mostra no site as unidades, os dias livres e os preços da imobiliária no Unobase Imóveis.
@@ -27,6 +27,10 @@ visitante nunca vê a chave.
 O guia completo fica em docs/ do pacote de integração do Unobase.
 
 == Changelog ==
+
+= 1.0.1 =
+* Testar conexão: tirada a mensagem de integração nativa, que o Unobase não envia mais.
+* Pacotes gerados sempre iguais, em qualquer fuso horário.
 
 = 1.0.0 =
 * Primeira versão: busca, busca avançada, listagem, redirecionamento, resultados, mapa, calendário, preço e galeria.
