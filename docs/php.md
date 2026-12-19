@@ -71,6 +71,9 @@ arquivo: o conector lê as duas quando `endereco` e `chave` não vêm em `config
 | `sessao` | `true` | Guardar a busca do visitante em `$_SESSION['unobase']`. Use `false` com cache de página ou em frameworks com sessão própria |
 | `pasta_cache` | pasta temporária do sistema | Onde guardar as respostas. Precisa permitir escrita e **não** pode ficar na pasta pública |
 | `curl` | nenhuma | Opções extras do curl, ex.: proxy de saída da hospedagem (`CURLOPT_PROXY`) |
+| `fotos_pasta`, `fotos_url` | variáveis `UNOBASE_FOTOS_PASTA`, `UNOBASE_FOTOS_URL` | Pasta pública onde o site guarda as fotos cadastradas no Unobase e o endereço dela ([Fotos](#fotos-cadastradas-no-unobase)) |
+| `fotos_originais` | `{fotos_pasta}/../unobase-originais` | Pasta das originais (sem marca d'água). Precisa ficar **fora** da pasta pública |
+| `fotos_destino` | nenhum | Outro lugar para as fotos (S3, CDN): um objeto que implementa `Unobase\Conector\DestinoFotos` |
 
 ## 3. Crie o ponto local
 
@@ -199,6 +202,37 @@ As respostas passam pelo mesmo cache. Os endpoints e os campos estão em `https:
 - **Livewire com `wire:navigate`:** os componentes são desenhados quando a página carrega. Em links que levam a
   páginas com componentes do Unobase, não use `wire:navigate`, ou chame `Unobase.iniciar(elemento)` depois de inserir
   o HTML.
+
+## Fotos cadastradas no Unobase
+
+A imobiliária cadastra as fotos das unidades e dos empreendimentos no Unobase, que aplica a marca d'água com o logo
+dela. O site baixa cada foto para uma pasta dele e avisa o Unobase, que passa a mostrar a foto pelo endereço do site.
+Foto excluída no Unobase é apagada do site na sincronização seguinte. A ordem e a capa continuam no Unobase.
+
+1. A chave precisa da permissão **Fotos** (`fotos.sincronizar`). Chave gerada antes dessa permissão existir não a
+   tem: a imobiliária gera uma chave nova com ela.
+2. Configure a pasta e o endereço (nas variáveis de ambiente ou no `configurar()`):
+   ```php
+   Unobase\Conector\Unobase::configurar(array(
+       'fotos_pasta' => '/var/www/site/public/fotos/unobase',         // pública
+       'fotos_url' => 'https://www.site.com.br/fotos/unobase',
+       'fotos_originais' => '/var/www/site/privado/unobase-originais', // fora da pasta pública
+   ));
+   ```
+3. Agende a sincronização a cada 5 minutos no cron do servidor do site:
+   ```
+   */5 * * * * php /var/www/site/unobase/bin/unobase-sincronizar /var/www/site/unobase-config.php
+   ```
+   O arquivo do argumento é o que chama `Unobase::configurar(...)` (sem ele, valem as variáveis de ambiente). Com
+   Composer: `vendor/bin/unobase-sincronizar`. O **Testar conexão** também sincroniza e mostra o resultado no passo
+   *Fotos*.
+
+As fotos ficam em `{fotos_pasta}/unidades/{id}/` e `{fotos_pasta}/empreendimentos/{id}/`. A **original** (sem marca, no
+tamanho em que foi enviada) fica em `fotos_originais`, com o prefixo `original-`: ela não aparece no site; serve para
+entregar fotos a parceiros e para refazer a marca se o logo mudar. Se a pasta das originais ficar dentro da pasta
+pública, o conector grava um `.htaccess` que nega o acesso no Apache; no nginx, bloqueie o caminho na configuração.
+
+No ambiente de produção do Unobase, o endereço das fotos precisa ser `https://`.
 
 ## Cache
 

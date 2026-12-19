@@ -164,6 +164,95 @@ teste('endereço do Unobase: aceita http(s) com domínio (e porta); recusa camin
     }
 });
 
+function apiArquivo(string $conteudo): void
+{
+    $GLOBALS['wp_teste']['http'][] = array('response' => array('code' => 200), 'headers' => array('Content-Type' => 'image/jpeg'), 'body' => $conteudo);
+}
+function fotosLigadas(): string
+{
+    reiniciar();
+    $uploads = sys_get_temp_dir() . '/unobase-wp-' . bin2hex(random_bytes(4));
+    mkdir($uploads);
+    $GLOBALS['wp_teste']['uploads'] = $uploads;
+    Opcoes::salvarChave(CHAVE);
+    Opcoes::salvar(array('endereco' => 'https://imob.unobase.com.br', 'fotos' => true));
+
+    return $uploads;
+}
+function apagarUploads(string $pasta): void
+{
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($pasta, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $item) {
+        $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+    }
+    rmdir($pasta);
+}
+
+teste('fotos: vão para a Biblioteca de mídia, a original fica protegida e o Unobase recebe a URL e o ID do anexo', function () {
+    $uploads = fotosLigadas();
+    try {
+        apiResponde(200, array('fotos' => array(array(
+            'id' => 7, 'acao' => 'enviar', 'tipo' => 'unidade', 'unidade_id' => 12, 'referencia' => 'A-101',
+            'foto' => array('nome' => 'sala-abc.jpg', 'sha256' => hash('sha256', 'JPG')),
+            'original' => array('nome' => 'original-sala-abc.png', 'sha256' => hash('sha256', 'PNG')),
+        ))), 'no-store');
+        apiArquivo('JPG');
+        apiArquivo('PNG');
+        apiResponde(200, array('situacao' => 'entregue'), 'no-store');
+        $ultima = UnobaseWp\Fotos::sincronizar();
+        confere($ultima['ok'], $ultima['resumo']);
+        igual('Unidade A-101', $GLOBALS['wp_teste']['anexos'][100]['post_title']);
+        igual(7, $GLOBALS['wp_teste']['meta'][100]['_unobase_foto_id']);
+        igual('PNG', file_get_contents($uploads . '/unobase-originais/unidades/12/original-100-sala-abc.png'));
+        confere(is_file($uploads . '/unobase-originais/.htaccess') && is_file($uploads . '/unobase-originais/index.php'), 'pasta das originais aberta');
+        $confirmar = end($GLOBALS['wp_teste']['chamadas']);
+        igual('POST', $confirmar['metodo']);
+        igual(array('url' => 'https://site.test/wp-content/uploads/2027/01/7-sala-abc.jpg', 'ref' => '100'), json_decode($confirmar['args']['body'], true));
+        igual($ultima, get_option(UnobaseWp\Fotos::OPCAO_ULTIMA));
+
+        // Baixada de novo (o Unobase não recebeu a confirmação): reaproveita o anexo.
+        apiResponde(200, array('fotos' => array(array(
+            'id' => 7, 'acao' => 'enviar', 'tipo' => 'unidade', 'unidade_id' => 12,
+            'foto' => array('nome' => 'sala-abc.jpg', 'sha256' => hash('sha256', 'JPG')),
+            'original' => array('nome' => 'original-sala-abc.png', 'sha256' => hash('sha256', 'PNG')),
+        ))), 'no-store');
+        apiArquivo('JPG');
+        apiArquivo('PNG');
+        apiResponde(200, array('situacao' => 'entregue'), 'no-store');
+        UnobaseWp\Fotos::sincronizar();
+        igual(1, count($GLOBALS['wp_teste']['anexos']), 'anexos');
+
+        // Excluída no Unobase: apaga o anexo e a original; anexo que não veio do Unobase nunca é apagado.
+        $GLOBALS['wp_teste']['anexos'][555] = array('arquivo' => $uploads . '/do-site.jpg');
+        apiResponde(200, array('fotos' => array(
+            array('id' => 9, 'acao' => 'apagar', 'url' => 'x', 'ref' => '100'),
+            array('id' => 10, 'acao' => 'apagar', 'url' => 'x', 'ref' => '555'),
+        )), 'no-store');
+        apiResponde(200, array('situacao' => 'entregue'), 'no-store');
+        apiResponde(200, array('situacao' => 'entregue'), 'no-store');
+        UnobaseWp\Fotos::sincronizar();
+        confere(!isset($GLOBALS['wp_teste']['anexos'][100]), 'não apagou o anexo');
+        confere(isset($GLOBALS['wp_teste']['anexos'][555]), 'apagou um anexo do site');
+        igual(array(), glob($uploads . '/unobase-originais/unidades/12/original-*'), 'original');
+    } finally {
+        apagarUploads($uploads);
+    }
+});
+
+teste('fotos: o WP-Cron agenda a cada 5 minutos só com a opção ligada', function () {
+    reiniciar();
+    UnobaseWp\Fotos::agendar();
+    igual(array(), $GLOBALS['wp_teste']['agenda']);
+    Opcoes::salvar(array('fotos' => true));
+    UnobaseWp\Fotos::agendar();
+    igual('unobase_5min', $GLOBALS['wp_teste']['agenda']['unobase_sincronizar_fotos']['intervalo']);
+    igual(300, UnobaseWp\Fotos::intervalos(array())['unobase_5min']['interval']);
+    Opcoes::salvar(array('fotos' => false));
+    UnobaseWp\Fotos::agendar();
+    igual(array(), $GLOBALS['wp_teste']['agenda']);
+    igual(false, UnobaseWp\Fotos::sincronizar()['ok'], 'desligada não chama a API');
+    igual(array(), $GLOBALS['wp_teste']['chamadas']);
+});
+
 $falhas = 0;
 foreach ($testes as $nome => $corpo) {
     try {

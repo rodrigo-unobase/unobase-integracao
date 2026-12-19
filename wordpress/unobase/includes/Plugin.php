@@ -19,6 +19,7 @@ final class Plugin
         add_action('rest_api_init', array(Rest::class, 'registrar'));
         add_action('init', array(Shortcodes::class, 'registrar'));
         add_action('wp_enqueue_scripts', array(self::class, 'registrarArquivos'));
+        Fotos::iniciar();
         if (is_admin()) {
             Admin::iniciar();
         }
@@ -41,6 +42,7 @@ final class Plugin
             'sessao' => false,
             'cache' => new CacheTransient(),
             'transporte' => new TransporteWp(),
+            'fotos_destino' => Opcoes::get('fotos') ? new DestinoMidia() : null,
         ));
     }
 

@@ -3,7 +3,7 @@ Tags: imobiliária, temporada, aluguel, reservas
 Requires at least: 5.8
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.1.0
 License: Proprietária (uso para integrar sites ao Unobase Imóveis; veja o arquivo LICENSE)
 
 Mostra no site as unidades, os dias livres e os preços da imobiliária no Unobase Imóveis.
@@ -27,6 +27,11 @@ visitante nunca vê a chave.
 O guia completo fica em docs/ do pacote de integração do Unobase.
 
 == Changelog ==
+
+= 1.1.0 =
+* Mapa de ocupação: sem empreendimento fixo, mostra a lista dos empreendimentos para escolher; a escolha vai para o endereço (?empreendimento=), e o link abre no mesmo empreendimento. [unobase_mapa seletor="nao"] tira a lista.
+* Fotos: o site pode guardar as fotos que a imobiliária cadastra no Unobase (com a marca d'água dela). No WordPress vão para a Biblioteca de mídia, a cada 5 minutos; a original fica em uploads/unobase-originais, sem acesso público. Opção "Fotos" em Configurações › Unobase.
+* Conector PHP: bin/unobase-sincronizar para o cron das fotos.
 
 = 1.0.1 =
 * Testar conexão: tirada a mensagem de integração nativa, que o Unobase não envia mais.

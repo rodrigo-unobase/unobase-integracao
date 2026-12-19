@@ -105,8 +105,18 @@ preço se atualiza junto). Opções: `unidade` e `meses` (quantos meses lado a l
 
 ## Mapa de ocupação: `unobaseMapa`
 
-Todas as unidades de um empreendimento, dia a dia, com navegação de mês. Começa no mês da entrada da busca. Opções:
-`empreendimento` (ou o parâmetro `?empreendimento=` do endereço, ou o da busca), `mes` e `ano`.
+Todas as unidades de um empreendimento, dia a dia, com navegação de mês. Começa no mês da entrada da busca.
+
+| Opção | Padrão | |
+|---|---|---|
+| `empreendimento` | — | Fixa o empreendimento e esconde o seletor (para a página de um empreendimento) |
+| `seletor` | `true` | Sem empreendimento fixo, mostra a lista dos empreendimentos acima do mapa. `false` tira |
+| `endereco` | `true` | Ao trocar no seletor, grava `?empreendimento=` no endereço, para o link abrir no mesmo empreendimento |
+| `mes`, `ano` | o da busca | Mês inicial |
+
+Sem empreendimento fixo, o mapa usa o do endereço (`?empreendimento=12`), senão o da busca, senão o primeiro da
+lista. Uma página só com `unobaseMapa()` serve de mapa geral (ex.: `/mapa-de-ocupacao`), e um link
+`/mapa-de-ocupacao?empreendimento=12` já abre no empreendimento certo.
 
 ## De onde vem a busca
 

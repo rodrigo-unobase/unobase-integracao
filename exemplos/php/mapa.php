@@ -4,7 +4,8 @@ $titulo = 'Mapa de ocupação';
 require __DIR__ . '/topo.php';
 ?>
   <h1>Mapa de ocupação</h1>
-  <div x-data="unobaseMapa({ empreendimento: <?= (int) (isset($_GET['empreendimento']) ? $_GET['empreendimento'] : 1) ?> })"></div>
+  <!-- Sem empreendimento fixo: o mapa mostra o seletor (e lê ?empreendimento= do endereço). Para fixar: unobaseMapa({ empreendimento: 12 }). -->
+  <div x-data="unobaseMapa()"></div>
 </main>
 </body>
 </html>

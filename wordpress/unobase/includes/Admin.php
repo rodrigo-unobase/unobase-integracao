@@ -20,6 +20,7 @@ final class Admin
         add_action('admin_post_unobase_salvar', array(self::class, 'salvar'));
         add_action('admin_post_unobase_testar', array(self::class, 'testar'));
         add_action('admin_post_unobase_limpar_cache', array(self::class, 'limparCache'));
+        add_action('admin_post_unobase_sincronizar_fotos', array(self::class, 'sincronizarFotos'));
         add_filter('plugin_action_links_' . plugin_basename(UNOBASE_WP_ARQUIVO), function ($links) {
             array_unshift($links, '<a href="' . esc_url(self::url()) . '">Configurações</a>');
 
@@ -62,7 +63,9 @@ final class Admin
             'pagina_unidade' => isset($p['pagina_unidade']) ? absint($p['pagina_unidade']) : 0,
             'link_reservar' => isset($p['link_reservar']) ? self::modeloDeLink((string) $p['link_reservar']) : '',
             'todas_paginas' => !empty($p['todas_paginas']),
+            'fotos' => !empty($p['fotos']),
         ));
+        Fotos::agendar();
 
         $chave = isset($p['chave']) ? trim((string) $p['chave']) : '';
         if ($chave !== '' && !Opcoes::chaveNoWpConfig()) {
@@ -87,6 +90,13 @@ final class Admin
         $resultado = Unobase::testarConexao();
         set_transient('unobase_teste_' . get_current_user_id(), $resultado, 300);
         self::voltar(array('teste' => 1));
+    }
+
+    public static function sincronizarFotos(): void
+    {
+        self::exigirPermissao('unobase_sincronizar_fotos');
+        $ultima = Fotos::sincronizar();
+        self::voltar($ultima['ok'] ? array('ok' => 'Fotos: ' . $ultima['resumo']) : array('erro' => 'Fotos: ' . $ultima['resumo']));
     }
 
     public static function limparCache(): void
@@ -209,6 +219,20 @@ final class Admin
                             <p class="description">Só se o tema usa as tags <code>&lt;div x-data="unobase…"&gt;</code> direto nos arquivos dele. Com shortcodes não precisa.</p>
                         </td>
                     </tr>
+                    <tr>
+                        <th scope="row">Fotos</th>
+                        <td>
+                            <label><input type="checkbox" name="fotos" value="1" <?php checked(!empty($o['fotos'])); ?>> Guardar neste site as fotos que a imobiliária cadastra no Unobase</label>
+                            <p class="description">
+                                A cada 5 minutos o site baixa as fotos novas (com a marca d'água da imobiliária) para a Biblioteca de mídia e avisa o Unobase, que passa a mostrá-las daqui.
+                                Foto excluída no Unobase sai daqui também. A original, sem marca, fica em <code>uploads/<?php echo esc_html(DestinoMidia::PASTA_ORIGINAIS); ?></code>, sem acesso público
+                                (no nginx, bloqueie esse caminho). A chave precisa da permissão <strong>Fotos</strong>.
+                            </p>
+                            <?php $ultima = Fotos::ultima(); if ($ultima) : ?>
+                                <p class="description"><?php echo $ultima['ok'] ? '✅' : '❌'; ?> Última vez (<?php echo esc_html(wp_date('d/m/Y H:i', $ultima['quando'])); ?>): <?php echo esc_html($ultima['resumo']); ?></p>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
                 </table>
                 <?php submit_button('Salvar'); ?>
             </form>
@@ -220,6 +244,13 @@ final class Admin
                 <?php wp_nonce_field('unobase_testar'); ?>
                 <?php submit_button('Testar conexão', 'secondary', 'submit', false); ?>
             </form>
+            <?php if (!empty($o['fotos'])) : ?>
+                <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display:inline-block;margin-right:.5rem">
+                    <input type="hidden" name="action" value="unobase_sincronizar_fotos">
+                    <?php wp_nonce_field('unobase_sincronizar_fotos'); ?>
+                    <?php submit_button('Sincronizar fotos agora', 'secondary', 'submit', false); ?>
+                </form>
+            <?php endif; ?>
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display:inline-block">
                 <input type="hidden" name="action" value="unobase_limpar_cache">
                 <?php wp_nonce_field('unobase_limpar_cache'); ?>
@@ -250,7 +281,7 @@ final class Admin
             array('[unobase_listagem]', 'Resultados com abas Todos/Disponíveis/Locados, ordenação e paginação.', 'situacao="livre|todos|locado", ordem="alfabetica|menor|maior|quartos", por_pagina="12", empreendimento'),
             array('[unobase_redirecione]', 'Nada na tela: nas páginas sem listagem, leva a busca para a página de imóveis.', 'destino (padrão: a página de imóveis)'),
             array('[unobase_resultados]', 'Lista simples de unidades da busca.', 'empreendimento, somente_livres="sim", ordem="preco"'),
-            array('[unobase_mapa]', 'Mapa de ocupação do empreendimento.', 'empreendimento (ou ?empreendimento= no endereço)'),
+            array('[unobase_mapa]', 'Mapa de ocupação; sem empreendimento fixo, com a lista para escolher.', 'empreendimento (ou ?empreendimento= no endereço), seletor="nao"'),
             array('[unobase_galeria]', 'Fotos, características e descrição da unidade.', 'unidade (ou ?unidade=), descricao="nao", video="nao"'),
             array('[unobase_calendario]', 'Dias livres da unidade; o visitante escolhe as datas.', 'unidade, meses="2"'),
             array('[unobase_preco]', 'Preço do período e o botão de reservar.', 'unidade'),

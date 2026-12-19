@@ -20,7 +20,7 @@ final class Shortcodes
         )),
         'unobase_resultados' => array('unobaseResultados', array('empreendimento' => 'id', 'somente_livres' => 'sim_nao', 'ordem' => array('referencia', 'preco'))),
         'unobase_redirecione' => array('unobaseRedirecione', array('destino' => 'url')),
-        'unobase_mapa' => array('unobaseMapa', array('empreendimento' => 'id')),
+        'unobase_mapa' => array('unobaseMapa', array('empreendimento' => 'id', 'seletor' => 'sim_nao')),
         'unobase_calendario' => array('unobaseCalendario', array('unidade' => 'id', 'meses' => 'id')),
         'unobase_preco' => array('unobasePreco', array('unidade' => 'id')),
         'unobase_galeria' => array('unobaseGaleria', array('unidade' => 'id', 'descricao' => 'sim_nao', 'video' => 'sim_nao')),

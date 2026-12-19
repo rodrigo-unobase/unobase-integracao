@@ -3,7 +3,7 @@
 namespace Unobase\Conector;
 
 /** Transporte com a extensão curl do PHP (sem dependências). $opcoes = opções extras do curl (ex.: proxy de saída). */
-final class TransporteCurl implements Transporte
+final class TransporteCurl implements Transporte, TransporteEnvio
 {
     /** @var array */
     private $opcoes;
@@ -15,6 +15,16 @@ final class TransporteCurl implements Transporte
 
     public function get(string $url, array $cabecalhos, int $tempoLimite): array
     {
+        return $this->chamar($url, $cabecalhos, $tempoLimite, array());
+    }
+
+    public function post(string $url, array $cabecalhos, string $corpo, int $tempoLimite): array
+    {
+        return $this->chamar($url, $cabecalhos, $tempoLimite, array(CURLOPT_POST => true, CURLOPT_POSTFIELDS => $corpo));
+    }
+
+    private function chamar(string $url, array $cabecalhos, int $tempoLimite, array $extras): array
+    {
         if (!function_exists('curl_init')) {
             throw new ErroUnobase('sem_curl', 'A extensão curl do PHP não está ativa neste servidor. Peça à hospedagem para ativá-la.', 0);
         }
@@ -24,7 +34,7 @@ final class TransporteCurl implements Transporte
         }
         $recebidos = array();
         $ch = curl_init($url);
-        curl_setopt_array($ch, $this->opcoes + array(
+        curl_setopt_array($ch, $extras + $this->opcoes + array(
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER => $linhas,
             CURLOPT_CONNECTTIMEOUT => min(5, $tempoLimite),

@@ -17,7 +17,7 @@ namespace Unobase\Conector;
  */
 final class Unobase
 {
-    const VERSAO = '1.0.1';
+    const VERSAO = '1.1.0';
 
     const TEMAS = array('tailwind', 'bootstrap4', 'bootstrap5');
 
@@ -43,7 +43,10 @@ final class Unobase
      *  - links: modelos de link, ex.: ['unidade' => '/imovel.php?unidade={id}', 'busca' => '/busca.php', 'reservar' => 'https://wa.me/55...?text=...'];
      *  - sessao: guardar a busca em $_SESSION['unobase'] (padrão true);
      *  - pasta_cache: onde guardar as respostas (padrão: pasta temporária do sistema);
-     *  - curl: opções extras do curl (ex.: proxy de saída da hospedagem).
+     *  - curl: opções extras do curl (ex.: proxy de saída da hospedagem);
+     *  - fotos_pasta, fotos_url: para a imobiliária cadastrar as fotos no Unobase e o site guardá-las (pasta pública
+     *    do site e o endereço dela; veja sincronizarFotos). fotos_originais: pasta das originais, fora da pública
+     *    (padrão: {fotos_pasta}/../unobase-originais). fotos_destino: outro DestinoFotos no lugar da pasta.
      */
     public static function configurar(array $opcoes = array()): void
     {
@@ -61,6 +64,10 @@ final class Unobase
             'curl' => isset($opcoes['curl']) ? $opcoes['curl'] : array(),
             'cache' => isset($opcoes['cache']) && $opcoes['cache'] instanceof Cache ? $opcoes['cache'] : null,
             'transporte' => isset($opcoes['transporte']) && $opcoes['transporte'] instanceof Transporte ? $opcoes['transporte'] : null,
+            'fotos_pasta' => isset($opcoes['fotos_pasta']) ? (string) $opcoes['fotos_pasta'] : (string) getenv('UNOBASE_FOTOS_PASTA'),
+            'fotos_url' => isset($opcoes['fotos_url']) ? (string) $opcoes['fotos_url'] : (string) getenv('UNOBASE_FOTOS_URL'),
+            'fotos_originais' => isset($opcoes['fotos_originais']) ? (string) $opcoes['fotos_originais'] : (string) getenv('UNOBASE_FOTOS_ORIGINAIS'),
+            'fotos_destino' => isset($opcoes['fotos_destino']) && $opcoes['fotos_destino'] instanceof DestinoFotos ? $opcoes['fotos_destino'] : null,
         );
         self::$config = $config;
         self::$cliente = null;
@@ -160,12 +167,60 @@ final class Unobase
         return Estado::atual($_GET, $parametros ?: self::$config['parametros'], (bool) self::$config['sessao']);
     }
 
-    /** Testar conexão (página de diagnóstico ou bin/unobase-testar). Na chave nova, é a chamada que a instala. */
+    /**
+     * Testar conexão (página de diagnóstico ou bin/unobase-testar). Na chave nova, é a chamada que a instala.
+     * Com as fotos configuradas, já sincroniza as fotos (um passo a mais, que não muda o resultado da conexão).
+     */
     public static function testarConexao(): array
     {
         self::exigirConfiguracao();
+        $resultado = Diagnostico::executar(self::$config['endereco'], self::$config['chave'], self::transporte());
+        if ($resultado['ok'] && self::fotosConfiguradas()) {
+            try {
+                $fotos = self::sincronizarFotos();
+                $resultado['passos'][] = array('passo' => 'Fotos', 'ok' => !$fotos['falhas'], 'detalhe' => self::resumoFotos($fotos));
+            } catch (ErroUnobase $e) {
+                $resultado['passos'][] = array('passo' => 'Fotos', 'ok' => false, 'detalhe' => $e->getMessage());
+            }
+        }
 
-        return Diagnostico::executar(self::$config['endereco'], self::$config['chave'], self::transporte());
+        return $resultado;
+    }
+
+    /** As fotos estão configuradas (fotos_pasta + fotos_url, ou fotos_destino)? */
+    public static function fotosConfiguradas(): bool
+    {
+        self::exigirConfiguracao();
+
+        return self::$config['fotos_destino'] !== null || (self::$config['fotos_pasta'] !== '' && self::$config['fotos_url'] !== '');
+    }
+
+    /**
+     * Baixa as fotos novas cadastradas no Unobase e apaga as excluídas lá (cron: bin/unobase-sincronizar, a cada
+     * 5 minutos). A chave precisa da permissão "Fotos" (fotos.sincronizar).
+     *
+     * @throws ErroUnobase fotos não configuradas, ou não deu para ler a fila
+     */
+    public static function sincronizarFotos(int $limite = Fotos::LIMITE): array
+    {
+        if (!self::fotosConfiguradas()) {
+            throw new ErroUnobase('fotos_sem_pasta', 'Configure fotos_pasta e fotos_url (ou UNOBASE_FOTOS_PASTA e UNOBASE_FOTOS_URL) para o site guardar as fotos.', 0);
+        }
+        $destino = self::$config['fotos_destino']
+            ?: new DestinoPasta(self::$config['fotos_pasta'], self::$config['fotos_url'], self::$config['fotos_originais'] ?: null);
+
+        return (new Fotos(self::api(), $destino))->sincronizar($limite);
+    }
+
+    /** "2 baixadas, 1 apagada..." para mostrar ao freelancer. */
+    public static function resumoFotos(array $fotos): string
+    {
+        $texto = sprintf('%d baixada(s), %d apagada(s), %d cancelada(s) no Unobase.', $fotos['baixadas'], $fotos['apagadas'], $fotos['canceladas']);
+        foreach ($fotos['falhas'] as $falha) {
+            $texto .= ' Foto ' . $falha['id'] . ': ' . $falha['mensagem'];
+        }
+
+        return $texto;
     }
 
     public static function pastaArquivos(): string

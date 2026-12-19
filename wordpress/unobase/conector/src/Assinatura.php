@@ -47,8 +47,8 @@ final class Assinatura
         }, $pares));
     }
 
-    /** Cabeçalhos de uma chamada GET assinada. $chave = unb_live_<prefixo>_<segredo>. */
-    public static function cabecalhos(string $chave, string $caminho, string $consulta, ?int $tempo = null, ?string $nonce = null): array
+    /** Cabeçalhos de uma chamada assinada (GET, ou $metodo com $corpo). $chave = unb_live_<prefixo>_<segredo>. */
+    public static function cabecalhos(string $chave, string $caminho, string $consulta, ?int $tempo = null, ?string $nonce = null, string $metodo = 'GET', string $corpo = ''): array
     {
         $partes = Chave::separar($chave);
         $tempo = $tempo === null ? time() : $tempo;
@@ -58,7 +58,7 @@ final class Assinatura
             self::CABECALHO_CHAVE => $partes['id'],
             self::CABECALHO_TEMPO => (string) $tempo,
             self::CABECALHO_NONCE => $nonce,
-            self::CABECALHO_ASSINATURA => self::assinar($partes['segredo'], 'GET', $caminho, $consulta, $tempo, $nonce),
+            self::CABECALHO_ASSINATURA => self::assinar($partes['segredo'], $metodo, $caminho, $consulta, $tempo, $nonce, $corpo),
         );
     }
 }

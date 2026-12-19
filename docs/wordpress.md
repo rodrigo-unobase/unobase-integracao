@@ -48,7 +48,7 @@ Uma montagem que funciona para quase todo site:
 | **Imóveis** (ex.: `/imoveis/`) | `[unobase_busca_avancada]` e `[unobase_listagem]` |
 | **Unidade** (ex.: `/unidade/`) | `[unobase_galeria]`, `[unobase_preco]` e `[unobase_calendario]` |
 | **Início** e demais páginas com busca | `[unobase_busca_avancada]` (ou `[unobase_busca]`) e `[unobase_redirecione]` |
-| **Mapa** de um empreendimento (opcional) | `[unobase_mapa empreendimento="12"]` |
+| **Mapa de ocupação** (opcional) | `[unobase_mapa]` (com a lista dos empreendimentos) ou `[unobase_mapa empreendimento="12"]` (um só) |
 
 No editor de blocos, use o bloco **Shortcode** (ou cole o shortcode num bloco de parágrafo). Em construtores como
 Elementor e Divi, use o widget de shortcode deles.
@@ -94,7 +94,7 @@ Os atributos são opcionais. "sim"/"nao" aceita também 1/0 e true/false. Atribu
 | `[unobase_listagem]` | `situacao="livre\|todos\|locado"`, `ordem="alfabetica\|menor\|maior\|quartos"`, `por_pagina="12"`, `empreendimento`, `rolar="nao"` |
 | `[unobase_redirecione]` | `destino` (padrão: a página de imóveis escolhida na configuração) |
 | `[unobase_resultados]` | `empreendimento`, `somente_livres="sim"`, `ordem="preco"` |
-| `[unobase_mapa]` | `empreendimento` |
+| `[unobase_mapa]` | `empreendimento`, `seletor="nao"` |
 | `[unobase_galeria]` | `unidade`, `descricao="nao"`, `video="nao"` |
 | `[unobase_calendario]` | `unidade`, `meses="2"` |
 | `[unobase_preco]` | `unidade` |
@@ -116,6 +116,21 @@ add_filter('unobase_links', function ($links) {
 });
 ```
 
+## Fotos cadastradas no Unobase
+
+Em *Configurações › Unobase*, marque **Fotos** para o site guardar as fotos que a imobiliária cadastra no Unobase
+(com a marca d'água dela). A cada 5 minutos (WP-Cron) o plugin baixa as fotos novas para a **Biblioteca de mídia**
+(o WordPress gera os tamanhos de sempre) e avisa o Unobase, que passa a mostrá-las pelo endereço do site. Foto
+excluída no Unobase sai da Biblioteca também; o plugin só apaga anexos que vieram do Unobase.
+
+- A chave precisa da permissão **Fotos**. Chave antiga sem ela: a imobiliária gera uma nova.
+- A **original**, sem marca, fica em `wp-content/uploads/unobase-originais`, com o prefixo `original-`, sem acesso
+  público no Apache (`.htaccess`). **No nginx**, bloqueie esse caminho na configuração do servidor.
+- **Sincronizar fotos agora** e **Testar conexão** sincronizam na hora; o resultado da última vez aparece embaixo da
+  opção.
+- O WP-Cron só roda quando o site recebe visitas. Em site com pouco movimento, ou com `DISABLE_WP_CRON`, agende no
+  servidor: `*/5 * * * * wget -q -O - https://www.site.com.br/wp-cron.php?doing_wp_cron >/dev/null`.
+
 ## Cache
 
 - O plugin guarda as respostas do Unobase em *transients* (no Redis ou no Memcached, se o site usa um deles) pelo
@@ -129,5 +144,6 @@ add_filter('unobase_links', function ($links) {
 
 ## Desinstalar
 
-*Plugins › Desativar › Excluir* apaga as configurações, a chave guardada e o cache. As constantes do
+*Plugins › Desativar › Excluir* apaga as configurações, a chave guardada e o cache. As fotos que vieram do Unobase
+continuam na Biblioteca de mídia (e as originais em `uploads/unobase-originais`): agora são do site. As constantes do
 `wp-config.php`, se houver, você tira à mão.

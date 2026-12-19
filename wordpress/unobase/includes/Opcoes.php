@@ -23,6 +23,7 @@ final class Opcoes
         'pagina_unidade' => 0,
         'link_reservar' => '',
         'todas_paginas' => false,
+        'fotos' => false,
     );
 
     public static function todas(): array

@@ -12,5 +12,5 @@
     "autoload": {
         "psr-4": { "Unobase\\Conector\\": "php/src/" }
     },
-    "bin": ["php/bin/unobase-testar"]
+    "bin": ["php/bin/unobase-testar", "php/bin/unobase-sincronizar"]
 }

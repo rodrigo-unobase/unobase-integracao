@@ -8,6 +8,7 @@ function wp_teste_reiniciar(): void
     $GLOBALS['wp_teste'] = array(
         'opcoes' => array(), 'autoload' => array(), 'transients' => array(), 'salt' => 'salt-de-teste',
         'registrados' => array(), 'enfileirados' => array(), 'inline' => array(), 'http' => array(), 'chamadas' => array(),
+        'anexos' => array(), 'meta' => array(), 'agenda' => array(), 'uploads' => isset($GLOBALS['wp_teste']['uploads']) ? $GLOBALS['wp_teste']['uploads'] : null,
     );
 }
 wp_teste_reiniciar();
@@ -204,4 +205,107 @@ function wp_remote_retrieve_response_code($resposta): int
 function wp_remote_retrieve_body($resposta): string
 {
     return $resposta['body'];
+}
+
+function register_deactivation_hook(...$a): void {}
+function wp_remote_post(string $url, array $args)
+{
+    $GLOBALS['wp_teste']['chamadas'][] = array('url' => $url, 'args' => $args, 'metodo' => 'POST');
+    if (!$GLOBALS['wp_teste']['http']) {
+        throw new Exception('chamada inesperada: POST ' . $url);
+    }
+
+    return array_shift($GLOBALS['wp_teste']['http']);
+}
+function wp_date(string $formato, int $tempo): string
+{
+    return date($formato, $tempo);
+}
+
+// Agenda (WP-Cron)
+function wp_next_scheduled(string $gancho)
+{
+    return isset($GLOBALS['wp_teste']['agenda'][$gancho]) ? $GLOBALS['wp_teste']['agenda'][$gancho]['quando'] : false;
+}
+function wp_schedule_event(int $quando, string $intervalo, string $gancho): bool
+{
+    $GLOBALS['wp_teste']['agenda'][$gancho] = array('quando' => $quando, 'intervalo' => $intervalo);
+
+    return true;
+}
+function wp_clear_scheduled_hook(string $gancho): int
+{
+    unset($GLOBALS['wp_teste']['agenda'][$gancho]);
+
+    return 1;
+}
+
+// Biblioteca de mídia (pasta de uploads temporária, criada pelo teste)
+function wp_upload_dir($tempo = null, bool $criar = true): array
+{
+    return array('basedir' => $GLOBALS['wp_teste']['uploads'], 'baseurl' => 'https://site.test/wp-content/uploads');
+}
+function wp_mkdir_p(string $pasta): bool
+{
+    return is_dir($pasta) || mkdir($pasta, 0755, true);
+}
+function wp_upload_bits(string $nome, $nulo, string $conteudo): array
+{
+    $pasta = $GLOBALS['wp_teste']['uploads'] . '/2027/01';
+    wp_mkdir_p($pasta);
+    file_put_contents($pasta . '/' . $nome, $conteudo);
+
+    return array('file' => $pasta . '/' . $nome, 'url' => 'https://site.test/wp-content/uploads/2027/01/' . $nome, 'error' => false);
+}
+function wp_insert_attachment(array $dados, string $arquivo, int $pai = 0, bool $erro = false)
+{
+    $id = 100 + count($GLOBALS['wp_teste']['anexos']);
+    $GLOBALS['wp_teste']['anexos'][$id] = $dados + array('arquivo' => $arquivo);
+
+    return $id;
+}
+function wp_generate_attachment_metadata(int $id, string $arquivo): array
+{
+    return array('file' => basename($arquivo));
+}
+function wp_update_attachment_metadata(int $id, array $meta): bool
+{
+    $GLOBALS['wp_teste']['anexos'][$id]['metadados'] = $meta;
+
+    return true;
+}
+function wp_get_attachment_url(int $id)
+{
+    return isset($GLOBALS['wp_teste']['anexos'][$id]) ? str_replace($GLOBALS['wp_teste']['uploads'], 'https://site.test/wp-content/uploads', $GLOBALS['wp_teste']['anexos'][$id]['arquivo']) : false;
+}
+function wp_delete_attachment(int $id, bool $forcar = false)
+{
+    if (!isset($GLOBALS['wp_teste']['anexos'][$id])) {
+        return false;
+    }
+    @unlink($GLOBALS['wp_teste']['anexos'][$id]['arquivo']);
+    unset($GLOBALS['wp_teste']['anexos'][$id], $GLOBALS['wp_teste']['meta'][$id]);
+
+    return true;
+}
+function update_post_meta(int $id, string $chave, $valor): bool
+{
+    $GLOBALS['wp_teste']['meta'][$id][$chave] = $valor;
+
+    return true;
+}
+function get_post_meta(int $id, string $chave, bool $um = false)
+{
+    return isset($GLOBALS['wp_teste']['meta'][$id][$chave]) ? $GLOBALS['wp_teste']['meta'][$id][$chave] : '';
+}
+function get_posts(array $args): array
+{
+    $ids = array();
+    foreach ($GLOBALS['wp_teste']['meta'] as $id => $meta) {
+        if (isset($meta[$args['meta_key']]) && (string) $meta[$args['meta_key']] === (string) $args['meta_value']) {
+            $ids[] = $id;
+        }
+    }
+
+    return array_slice($ids, 0, $args['numberposts']);
 }

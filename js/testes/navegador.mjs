@@ -194,6 +194,24 @@ for (const tema of ['tailwind', 'bootstrap5', 'bootstrap4']) {
     if (linhas < 5) throw new Error(`só ${linhas} unidades no mapa`);
     await foto(p, `${tema}-mapa`);
   });
+
+  await teste(`${tema}: mapa sem empreendimento mostra o seletor; trocar recarrega o mapa e o endereço`, async (p) => {
+    await p.goto(`${BASE}/mapa.php?tema=${tema}`);
+    await p.locator('.unb-mapa tbody tr').first().waitFor({ timeout: 15000 });
+    const seletor = p.locator('.unb-mapa-seletor select');
+    if (!(await seletor.isVisible())) throw new Error('sem seletor');
+    const opcoes = await seletor.locator('option').evaluateAll((os) => os.map((o) => o.value));
+    if (opcoes.length < 2) throw new Error(`só ${opcoes.length} empreendimento(s)`);
+    if ((await seletor.inputValue()) !== opcoes[0]) throw new Error('não começou pelo primeiro');
+    const nome = await p.locator('.unb-navegacao div div').first().innerText();
+    await seletor.selectOption(opcoes[1]);
+    await p.waitForFunction((n) => document.querySelector('.unb-navegacao div div').innerText !== n, nome, { timeout: 15000 });
+    if (new URL(p.url()).searchParams.get('empreendimento') !== opcoes[1]) throw new Error('endereço não mudou: ' + p.url());
+    await p.reload();
+    await p.locator('.unb-mapa tbody tr').first().waitFor({ timeout: 15000 });
+    if ((await p.locator('.unb-mapa-seletor select').inputValue()) !== opcoes[1]) throw new Error('o link não abre o empreendimento escolhido');
+    await foto(p, `${tema}-mapa-seletor`);
+  });
 }
 
 await teste('a sessão leva a busca para a próxima página (sem parâmetros no endereço)', async (p) => {

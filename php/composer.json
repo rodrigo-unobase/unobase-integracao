@@ -11,5 +11,5 @@
     "autoload": {
         "psr-4": { "Unobase\\Conector\\": "src/" }
     },
-    "bin": ["bin/unobase-testar"]
+    "bin": ["bin/unobase-testar", "bin/unobase-sincronizar"]
 }

@@ -16,6 +16,9 @@ final class Cliente
 
     const TEMPO_LIMITE = 10;
 
+    /** Baixar uma foto (a original pode ter alguns MB). */
+    const TEMPO_LIMITE_ARQUIVO = 120;
+
     /** @var string */
     private $endereco;
 
@@ -97,6 +100,53 @@ final class Cliente
         }
 
         throw $this->erro($resposta);
+    }
+
+    /**
+     * POST {endereco}/api/v1{caminho} com $dados em JSON (sem cache). Precisa de um transporte com envio
+     * (TransporteEnvio; o TransporteCurl tem).
+     *
+     * @throws ErroUnobase
+     */
+    public function post(string $caminho, array $dados = array()): array
+    {
+        if (!$this->transporte instanceof TransporteEnvio) {
+            throw new ErroUnobase('sem_envio', 'O transporte configurado só faz GET: use o TransporteCurl ou implemente TransporteEnvio.', 0);
+        }
+        $caminho = '/api/v1/' . ltrim($caminho, '/');
+        $corpo = (string) json_encode((object) $dados, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $cabecalhos = Assinatura::cabecalhos($this->chave, $caminho, '', null, null, 'POST', $corpo)
+            + array('Accept' => 'application/json', 'Content-Type' => 'application/json');
+        $resposta = $this->transporte->post($this->endereco . $caminho, $cabecalhos, $corpo, self::TEMPO_LIMITE);
+        if ($resposta['status'] !== 200) {
+            throw $this->erro($resposta);
+        }
+        $this->origem = 'api';
+
+        return $this->decodificar($resposta['corpo']);
+    }
+
+    /**
+     * Baixa um arquivo (GET sem cache, ex.: uma foto da fila). Devolve o conteúdo e os cabeçalhos (nomes em minúsculas).
+     *
+     * @return array{corpo: string, cabecalhos: array<string, string>}
+     * @throws ErroUnobase
+     */
+    public function baixar(string $caminho, array $consulta = array()): array
+    {
+        $caminho = '/api/v1/' . ltrim($caminho, '/');
+        $consulta = Assinatura::consultaCanonica(http_build_query($consulta, '', '&', PHP_QUERY_RFC3986));
+        $resposta = $this->transporte->get(
+            $this->endereco . $caminho . ($consulta !== '' ? '?' . $consulta : ''),
+            Assinatura::cabecalhos($this->chave, $caminho, $consulta),
+            self::TEMPO_LIMITE_ARQUIVO
+        );
+        if ($resposta['status'] !== 200) {
+            throw $this->erro($resposta);
+        }
+        $this->origem = 'api';
+
+        return array('corpo' => $resposta['corpo'], 'cabecalhos' => $resposta['cabecalhos']);
     }
 
     /** De onde veio a última resposta: api, cache, cache_validado ou copia_antiga. */

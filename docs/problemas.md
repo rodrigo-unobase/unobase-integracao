@@ -29,8 +29,12 @@ o `request_id`.
 | `requisicao_repetida` | A mesma chamada chegou duas vezes | Teste de novo; se repetir sempre, fale com o suporte |
 | `ip_nao_autorizado` | A chave foi instalada em outro servidor | Mudou de servidor ou testou primeiro em outro lugar: a imobiliária usa **Rotacionar** e você instala a nova chave neste servidor ([detalhes](chave-e-instalacao.md#trocar-de-servidor-ou-instalou-no-lugar-errado)) |
 | `instalacao_expirada` | A chave não foi instalada em até 72 horas | A imobiliária usa **Rotacionar**; rode o Testar conexão logo em seguida |
-| `escopo_insuficiente` | A chave não tem permissão para esse dado | A imobiliária gera uma chave com as três permissões |
+| `escopo_insuficiente` | A chave não tem permissão para esse dado | A imobiliária gera uma chave com as permissões necessárias (para as fotos: **Fotos**) |
 | `plano_vencido`, `sem_creditos`, `sistema_inativo` | Situação do plano da imobiliária no Unobase | A imobiliária precisa falar com o Unobase. Nada a fazer no site |
+| `foto_nao_encontrada` | A foto foi cancelada no Unobase antes de o site confirmar | Nada a fazer: o conector apaga a cópia que baixou |
+| `foto_corrompida` | A foto chegou incompleta (o SHA-256 não confere) | Nada a fazer: ela é baixada de novo na próxima sincronização. Se repetir, confira o proxy de saída da hospedagem |
+| `pasta_fotos` | O site não conseguiu gravar a foto | Confira se a pasta das fotos (e a das originais) existe, permite escrita para o usuário do PHP e tem espaço |
+| `fotos_sem_pasta` | Sincronização sem a pasta configurada | Configure `fotos_pasta` e `fotos_url` ([PHP](php.md#fotos-cadastradas-no-unobase)) ou ligue *Fotos* no plugin |
 | `limite_excedido` | Mais de 60 chamadas por minuto | Espere um minuto. Se acontece com frequência, o cache não está funcionando: confira a `pasta_cache` (PHP) ou o cache de objetos (WordPress) |
 
 ## Os componentes não aparecem (espaço em branco)

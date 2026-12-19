@@ -3,9 +3,13 @@ import { config } from '../config.js';
 import { link, nomeMes } from '../formato.js';
 
 // <div x-data="unobaseMapa({ empreendimento: 12 })"></div>
-// O empreendimento também pode vir do endereço (?empreendimento=12) ou da busca. Mês inicial: o da entrada da busca.
+// O empreendimento também pode vir do endereço (?empreendimento=12) ou da busca. Sem empreendimento fixo na tag, o
+// mapa mostra um seletor com os empreendimentos (seletor: false tira) e começa pelo primeiro. Trocar no seletor
+// atualiza o ?empreendimento= do endereço, para o link ser compartilhável. Mês inicial: o da entrada da busca.
 export function mapa(opcoes = {}) {
   return {
+    escolhido: '',
+    empreendimentos: [],
     mes: 0,
     ano: 0,
     dados: null,
@@ -21,15 +25,44 @@ export function mapa(opcoes = {}) {
     empreendimento() {
       const q = new URLSearchParams(window.location.search).get(config().parametros.empreendimento);
 
-      return String(opcoes.empreendimento || q || this.$store.unobase.empreendimento || '');
+      return String(opcoes.empreendimento || this.escolhido || q || this.$store.unobase.empreendimento || '');
     },
 
-    comecar() {
+    temSeletor() {
+      return !opcoes.empreendimento && opcoes.seletor !== false && this.empreendimentos.length > 1;
+    },
+
+    async carregarEmpreendimentos() {
+      if (opcoes.empreendimento || opcoes.seletor === false) return;
+      try {
+        this.empreendimentos = (await api('empreendimentos')).empreendimentos || [];
+      } catch (erro) {
+        this.empreendimentos = [];
+      }
+      const atual = this.empreendimento();
+      if (this.empreendimentos.length && !this.empreendimentos.some((e) => String(e.id) === atual)) {
+        this.escolhido = String(this.empreendimentos[0].id);
+      } else {
+        this.escolhido = atual;
+      }
+    },
+
+    escolher() {
+      if (opcoes.endereco !== false && window.history && window.history.replaceState) {
+        const url = new URL(window.location.href);
+        url.searchParams.set(config().parametros.empreendimento, this.escolhido);
+        window.history.replaceState(window.history.state, '', url);
+      }
+      this.carregar();
+    },
+
+    async comecar() {
       if (!this.mes) {
         const base = this.$store.unobase.entrada ? new Date(this.$store.unobase.entrada + 'T12:00:00') : new Date();
         this.mes = opcoes.mes || base.getMonth() + 1;
         this.ano = opcoes.ano || base.getFullYear();
       }
+      if (!this.empreendimentos.length) await this.carregarEmpreendimentos();
       this.carregar();
     },
 
@@ -92,6 +125,12 @@ export function mapa(opcoes = {}) {
 
 mapa.html = (T) => `
 <section class="unb-componente ${T.caixa}" :class="carregando && 'unb-carregando'">
+  <div class="unb-mapa-seletor" x-show="temSeletor()">
+    <label class="${T.rotulo}" :for="$id('unb-mapa-emp')">Empreendimento</label>
+    <select class="${T.selecao}" :id="$id('unb-mapa-emp')" x-model="escolhido" @change="escolher()">
+      <template x-for="e in empreendimentos" :key="e.id"><option :value="String(e.id)" x-text="e.nome" :selected="String(e.id) === escolhido"></option></template>
+    </select>
+  </div>
   <div class="unb-navegacao">
     <button type="button" class="${T.botaoSec}" @click="mover(-1)" :disabled="!podeVoltar()" aria-label="Mês anterior">‹</button>
     <div style="text-align:center">
