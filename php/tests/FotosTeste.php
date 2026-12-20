@@ -149,3 +149,122 @@ teste('fotos: sem conexão ou chave sem permissão para na primeira e avisa', fu
         apagarPasta($raiz);
     }
 });
+
+teste('aviso do Unobase: resposta com fotos pendentes chama a sincronização uma vez (também no 304)', function () {
+    $t = (new TransporteFalso())
+        ->responder(200, array('n' => 1), array('Cache-Control' => 'max-age=0', 'ETag' => '"a"', 'X-Unobase-Fotos-Pendentes' => '0'))
+        ->responder(200, array('n' => 1), array('Cache-Control' => 'max-age=1', 'ETag' => '"a"', 'X-Unobase-Fotos-Pendentes' => '2'))
+        ->responder(200, array('n' => 1), array('X-Unobase-Fotos-Pendentes' => '2'));
+    $c = new Cliente('https://imob.exemplo.com.br', CHAVE_TESTE, new CacheMemoria(), $t);
+    $avisos = array();
+    $c->aoAvisarFotos(function ($n) use (&$avisos) {
+        $avisos[] = $n;
+    });
+    $c->get('/unidades/1');
+    igual(array(), $avisos, 'sem fotos pendentes');
+    $c->get('/unidades/2');
+    $c->get('/unidades/3');
+    igual(array(2), $avisos, 'uma vez por requisição');
+});
+
+teste('renovarCache: depois de sincronizar, a cópia guardada deixa de valer e a unidade vem de novo', function () {
+    $t = (new TransporteFalso())
+        ->responder(200, array('imagens' => array()), array('Cache-Control' => 'max-age=3600'))
+        ->responder(200, array('imagens' => array('https://site/1.jpg')), array('Cache-Control' => 'max-age=3600'));
+    $c = new Cliente('https://imob.exemplo.com.br', CHAVE_TESTE, new CacheMemoria(), $t);
+    $c->get('/unidades/1');
+    igual(array(), $c->get('/unidades/1')['imagens'], 'do cache');
+    $c->renovarCache();
+    igual(array('https://site/1.jpg'), $c->get('/unidades/1')['imagens'], 'depois de renovar');
+    igual(2, count($t->chamadas));
+});
+
+teste('na hora: o aviso agenda a sincronização; ela baixa, renova o cache, registra e respeita o intervalo mínimo', function () {
+    $raiz = pastaTemporaria();
+    try {
+        $t = new TransporteFalso();
+        $registros = array();
+        Unobase\Conector\Unobase::configurar(array(
+            'endereco' => 'https://imob.exemplo.com.br', 'chave' => CHAVE_TESTE, 'cache' => new CacheMemoria(), 'transporte' => $t,
+            'fotos_pasta' => $raiz . '/public/fotos', 'fotos_url' => 'https://www.site.com.br/fotos', 'fotos_originais' => $raiz . '/privado',
+            'fotos_registro' => function ($r) use (&$registros) {
+                $registros[] = $r;
+            },
+        ));
+        $t->responder(200, array('id' => 1, 'imagens' => array()), array('Cache-Control' => 'max-age=3600', 'X-Unobase-Fotos-Pendentes' => '1'));
+        Unobase\Conector\Unobase::api()->get('/unidades/1');
+        $agendadas = new ReflectionProperty(Unobase\Conector\Unobase::class, 'fotosAgendadas');
+        if (PHP_VERSION_ID < 80100) {
+            $agendadas->setAccessible(true);
+        }
+        confere($agendadas->getValue(), 'não agendou');
+
+        $t->responder(200, array('fotos' => array(fotoPendente(7, 'f', 'o'))))->responderCru(200, 'f')->responderCru(200, 'o')
+            ->responder(200, array('situacao' => 'entregue'))
+            ->responder(200, array('id' => 1, 'imagens' => array('https://www.site.com.br/fotos/unidades/12/7-sala-abc123.jpg')), array('Cache-Control' => 'max-age=3600'));
+        $r = Unobase\Conector\Unobase::sincronizarFotosAgora();
+        igual(1, $r['baixadas']);
+        igual(1, count($registros), 'registro');
+        igual(null, Unobase\Conector\Unobase::sincronizarFotosAgora(), 'intervalo mínimo');
+        igual(array('https://www.site.com.br/fotos/unidades/12/7-sala-abc123.jpg'), Unobase\Conector\Unobase::api()->get('/unidades/1')['imagens'], 'cache renovado');
+    } finally {
+        apagarPasta($raiz);
+        Unobase\Conector\Unobase::configurar(array());
+    }
+});
+
+teste('versão das galerias: capa ou ordem mudou no Unobase = as cópias guardadas deixam de valer', function () {
+    $t = (new TransporteFalso())
+        ->responder(200, array('imagem' => 'a.jpg'), array('Cache-Control' => 'max-age=3600', 'X-Unobase-Fotos-Versao' => 'v1'))
+        ->responder(200, array('livres' => 1), array('Cache-Control' => 'max-age=300', 'X-Unobase-Fotos-Versao' => 'v1'))
+        ->responder(200, array('livres' => 1), array('Cache-Control' => 'max-age=300', 'X-Unobase-Fotos-Versao' => 'v2'))
+        ->responder(200, array('imagem' => 'b.jpg'), array('Cache-Control' => 'max-age=3600', 'X-Unobase-Fotos-Versao' => 'v2'));
+    $cache = new CacheMemoria();
+    $c = new Cliente('https://imob.exemplo.com.br', CHAVE_TESTE, $cache, $t);
+    igual('a.jpg', $c->get('/unidades/1')['imagem']);
+    $c->get('/disponibilidade', array('x' => 1));
+    igual('a.jpg', $c->get('/unidades/1')['imagem'], 'mesma versão: do cache');
+    $c2 = new Cliente('https://imob.exemplo.com.br', CHAVE_TESTE, $cache, $t); // outra visita
+    $c2->get('/disponibilidade', array('x' => 2)); // a resposta traz a versão nova
+    igual(1, $c2->get('/disponibilidade', array('x' => 2))['livres'], 'a resposta que trouxe a versão continua guardada');
+    igual('b.jpg', $c2->get('/unidades/1')['imagem'], 'capa nova');
+    igual(4, count($t->chamadas));
+});
+
+teste('versão das galerias: cópias de antes da 1ª versão anotada (site atualizando o conector) também deixam de valer', function () {
+    $t = (new TransporteFalso())
+        ->responder(200, array('imagem' => 'a.jpg'), array('Cache-Control' => 'max-age=3600'))
+        ->responder(200, array('livres' => 1), array('Cache-Control' => 'max-age=300', 'X-Unobase-Fotos-Versao' => 'v1'))
+        ->responder(200, array('imagem' => 'b.jpg'), array('Cache-Control' => 'max-age=3600', 'X-Unobase-Fotos-Versao' => 'v1'));
+    $cache = new CacheMemoria();
+    $c = new Cliente('https://imob.exemplo.com.br', CHAVE_TESTE, $cache, $t);
+    igual('a.jpg', $c->get('/unidades/1')['imagem']); // Unobase ainda sem o cabeçalho
+    $c->get('/disponibilidade');
+    igual('b.jpg', $c->get('/unidades/1')['imagem'], 'capa nova sem esperar o prazo de 1 h');
+    igual(3, count($t->chamadas));
+});
+
+teste('aviso do Unobase: renova o cache e sincroniza sem esperar o intervalo mínimo', function () {
+    $raiz = pastaTemporaria();
+    try {
+        $t = new TransporteFalso();
+        Unobase\Conector\Unobase::configurar(array(
+            'endereco' => 'https://imob.exemplo.com.br', 'chave' => CHAVE_TESTE, 'cache' => new CacheMemoria(), 'transporte' => $t,
+            'fotos_pasta' => $raiz . '/public/fotos', 'fotos_url' => 'https://www.site.com.br/fotos', 'fotos_originais' => $raiz . '/privado',
+        ));
+        $t->responder(200, array('id' => 1, 'imagem' => 'capa-velha.jpg'), array('Cache-Control' => 'max-age=3600'));
+        Unobase\Conector\Unobase::api()->get('/unidades/1');
+        $t->responder(200, array('fotos' => array()));
+        igual(0, Unobase\Conector\Unobase::sincronizarFotosAgora()['baixadas']);
+
+        Unobase\Conector\Unobase::receberAviso('fotos'); // agenda (forçada) e renova o cache
+        $t->responder(200, array('fotos' => array(fotoPendente(8, 'f', 'o'))))->responderCru(200, 'f')->responderCru(200, 'o')
+            ->responder(200, array('situacao' => 'entregue'));
+        igual(1, Unobase\Conector\Unobase::sincronizarFotosAgora(true)['baixadas'], 'sem esperar os 30 s');
+        $t->responder(200, array('id' => 1, 'imagem' => 'capa-nova.jpg'), array('Cache-Control' => 'max-age=3600'));
+        igual('capa-nova.jpg', Unobase\Conector\Unobase::api()->get('/unidades/1')['imagem'], 'cache renovado pelo aviso');
+    } finally {
+        apagarPasta($raiz);
+        Unobase\Conector\Unobase::configurar(array());
+    }
+});

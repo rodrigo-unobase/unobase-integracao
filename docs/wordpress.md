@@ -119,8 +119,11 @@ add_filter('unobase_links', function ($links) {
 ## Fotos cadastradas no Unobase
 
 Em *Configurações › Unobase*, marque **Fotos** para o site guardar as fotos que a imobiliária cadastra no Unobase
-(com a marca d'água dela). A cada 5 minutos (WP-Cron) o plugin baixa as fotos novas para a **Biblioteca de mídia**
-(o WordPress gera os tamanhos de sempre) e avisa o Unobase, que passa a mostrá-las pelo endereço do site. Foto
+(com a marca d'água dela). **Elas chegam na hora:** assim que a imobiliária envia, exclui, troca a capa ou muda a
+ordem, o Unobase chama o site (`/wp-json/unobase/v1/dados?r=aviso`, assinado com a chave), e o plugin baixa as fotos
+para a **Biblioteca de mídia** (o WordPress gera os tamanhos de sempre) e avisa o Unobase, que passa a mostrá-las pelo
+endereço do site. Se o aviso não chegar, o plugin baixa na próxima visita (o aviso também vem junto com os dados). O WP-Cron (a cada
+5 minutos) fica de reserva. Foto
 excluída no Unobase sai da Biblioteca também; o plugin só apaga anexos que vieram do Unobase.
 
 - A chave precisa da permissão **Fotos**. Chave antiga sem ela: a imobiliária gera uma nova.
@@ -128,8 +131,8 @@ excluída no Unobase sai da Biblioteca também; o plugin só apaga anexos que vi
   público no Apache (`.htaccess`). **No nginx**, bloqueie esse caminho na configuração do servidor.
 - **Sincronizar fotos agora** e **Testar conexão** sincronizam na hora; o resultado da última vez aparece embaixo da
   opção.
-- O WP-Cron só roda quando o site recebe visitas. Em site com pouco movimento, ou com `DISABLE_WP_CRON`, agende no
-  servidor: `*/5 * * * * wget -q -O - https://www.site.com.br/wp-cron.php?doing_wp_cron >/dev/null`.
+- Site sem visitas não recebe o aviso. Se quiser as fotos mesmo assim, deixe o WP-Cron rodar pelo servidor (com
+  `DISABLE_WP_CRON`): `*/5 * * * * wget -q -O - https://www.site.com.br/wp-cron.php?doing_wp_cron >/dev/null`.
 
 ## Cache
 

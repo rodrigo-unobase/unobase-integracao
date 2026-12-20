@@ -47,6 +47,15 @@ final class Assinatura
         }, $pares));
     }
 
+    /**
+     * Assinatura do aviso que o Unobase manda ao ponto local do site (?r=aviso&evento=&t=&n=&a=): HMAC-SHA256, com o
+     * segredo da chave, de "aviso\n{evento}\n{t}\n{n}". Mesma conta do App\Core\Api\Classes\AvisoSiteApi do Unobase.
+     */
+    public static function assinarAviso(string $segredo, string $evento, int $tempo, string $nonce): string
+    {
+        return hash_hmac('sha256', "aviso\n" . $evento . "\n" . $tempo . "\n" . $nonce, $segredo);
+    }
+
     /** Cabeçalhos de uma chamada assinada (GET, ou $metodo com $corpo). $chave = unb_live_<prefixo>_<segredo>. */
     public static function cabecalhos(string $chave, string $caminho, string $consulta, ?int $tempo = null, ?string $nonce = null, string $metodo = 'GET', string $corpo = ''): array
     {

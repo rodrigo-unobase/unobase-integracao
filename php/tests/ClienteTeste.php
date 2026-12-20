@@ -60,7 +60,7 @@ teste('API fora do ar, lenta ou no limite: serve a última cópia', function () 
         $c = clienteFalso($t, $cache);
         $c->get('/unidades');
         // max-age=0 não grava: grava à mão uma cópia vencida de 1 hora atrás.
-        $cache->gravar('unobase:unb_live_abcd1234:/api/v1/unidades?', array('corpo' => '{"n":9}', 'etag' => null, 'expira' => time() - 10, 'guardado' => time() - 3600), 999);
+        $cache->gravar('unobase:unb_live_abcd1234:0:/api/v1/unidades?', array('corpo' => '{"n":9}', 'etag' => null, 'expira' => time() - 10, 'guardado' => time() - 3600), 999);
         $t->responder($status, array('erro' => array('codigo' => 'erro_interno', 'mensagem' => 'x')));
         igual(array('n' => 9), $c->get('/unidades'), "HTTP {$status}");
         igual('copia_antiga', $c->origem());
@@ -69,7 +69,7 @@ teste('API fora do ar, lenta ou no limite: serve a última cópia', function () 
 
 teste('cópia com mais de 24 horas não serve', function () {
     $cache = new CacheMemoria();
-    $cache->gravar('unobase:unb_live_abcd1234:/api/v1/unidades?', array('corpo' => '{"n":9}', 'etag' => null, 'expira' => time() - 10, 'guardado' => time() - 90000), 999);
+    $cache->gravar('unobase:unb_live_abcd1234:0:/api/v1/unidades?', array('corpo' => '{"n":9}', 'etag' => null, 'expira' => time() - 10, 'guardado' => time() - 90000), 999);
     $t = (new TransporteFalso())->responder(503);
     falha(function () use ($t, $cache) {
         clienteFalso($t, $cache)->get('/unidades');
@@ -79,7 +79,7 @@ teste('cópia com mais de 24 horas não serve', function () {
 teste('erro de chave, plano ou parâmetro nunca usa cópia antiga', function () {
     foreach (array(401 => 'chave_invalida', 402 => 'plano_vencido', 403 => 'ip_nao_autorizado', 422 => 'dados_invalidos') as $status => $codigo) {
         $cache = new CacheMemoria();
-        $cache->gravar('unobase:unb_live_abcd1234:/api/v1/unidades?', array('corpo' => '{"n":9}', 'etag' => null, 'expira' => time() - 10, 'guardado' => time() - 60), 999);
+        $cache->gravar('unobase:unb_live_abcd1234:0:/api/v1/unidades?', array('corpo' => '{"n":9}', 'etag' => null, 'expira' => time() - 10, 'guardado' => time() - 60), 999);
         $t = (new TransporteFalso())->responder($status, array('erro' => array('codigo' => $codigo, 'mensagem' => 'm', 'request_id' => 'r')));
         $e = falha(function () use ($t, $cache) {
             clienteFalso($t, $cache)->get('/unidades');

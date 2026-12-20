@@ -3,7 +3,7 @@ Tags: imobiliária, temporada, aluguel, reservas
 Requires at least: 5.8
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: Proprietária (uso para integrar sites ao Unobase Imóveis; veja o arquivo LICENSE)
 
 Mostra no site as unidades, os dias livres e os preços da imobiliária no Unobase Imóveis.
@@ -27,6 +27,12 @@ visitante nunca vê a chave.
 O guia completo fica em docs/ do pacote de integração do Unobase.
 
 == Changelog ==
+
+= 1.2.0 =
+* Fotos na hora de verdade: o Unobase chama o site assim que a galeria muda (foto nova, excluída, capa, ordem), e o plugin baixa e atualiza o cache em seguida, sem esperar visita.
+* Fotos na hora: o aviso de fotos novas vem junto com os dados das unidades, e o site baixa as fotos no fim daquela chamada (sem o visitante esperar), sem depender de agendamento. Depois de baixar, as unidades já aparecem com as fotos novas. O WP-Cron e o cron ficam de reserva.
+* Capa e ordem das fotos na hora: trocar a capa, a ordem ou excluir uma foto no Unobase faz o site descartar a cópia guardada das unidades, e a mudança aparece nas próximas visitas (antes, até 1 hora).
+* Conector PHP: opções fotos_na_hora e fotos_registro.
 
 = 1.1.0 =
 * Mapa de ocupação: sem empreendimento fixo, mostra a lista dos empreendimentos para escolher; a escolha vai para o endereço (?empreendimento=), e o link abre no mesmo empreendimento. [unobase_mapa seletor="nao"] tira a lista.

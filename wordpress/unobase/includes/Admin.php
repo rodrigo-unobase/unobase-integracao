@@ -224,7 +224,7 @@ final class Admin
                         <td>
                             <label><input type="checkbox" name="fotos" value="1" <?php checked(!empty($o['fotos'])); ?>> Guardar neste site as fotos que a imobiliária cadastra no Unobase</label>
                             <p class="description">
-                                A cada 5 minutos o site baixa as fotos novas (com a marca d'água da imobiliária) para a Biblioteca de mídia e avisa o Unobase, que passa a mostrá-las daqui.
+                                O site baixa as fotos novas (com a marca d'água da imobiliária) para a Biblioteca de mídia assim que o Unobase avisa (o aviso vem junto com os dados das unidades) e avisa o Unobase, que passa a mostrá-las daqui. O WP-Cron confere também a cada 5 minutos.
                                 Foto excluída no Unobase sai daqui também. A original, sem marca, fica em <code>uploads/<?php echo esc_html(DestinoMidia::PASTA_ORIGINAIS); ?></code>, sem acesso público
                                 (no nginx, bloqueie esse caminho). A chave precisa da permissão <strong>Fotos</strong>.
                             </p>

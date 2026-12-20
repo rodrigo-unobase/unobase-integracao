@@ -8,8 +8,9 @@ use Unobase\Conector\Unobase;
 defined('ABSPATH') || exit;
 
 /**
- * Fotos cadastradas no Unobase (opção "Fotos" em Configurações › Unobase): o WP-Cron sincroniza a cada 5 minutos
- * (e o Testar conexão também). O resultado da última vez aparece na tela do plugin.
+ * Fotos cadastradas no Unobase (opção "Fotos" em Configurações › Unobase). Chegam na hora: toda resposta do Unobase
+ * avisa se há fotos novas, e o conector sincroniza no fim daquela chamada. O WP-Cron (a cada 5 minutos) fica de
+ * reserva, para site com pouca visita. O resultado da última vez aparece na tela do plugin.
  */
 final class Fotos
 {
@@ -56,14 +57,20 @@ final class Fotos
         }
         Plugin::conector();
         try {
-            $fotos = Unobase::sincronizarFotos();
-            $ultima = array('ok' => !$fotos['falhas'], 'quando' => time(), 'resumo' => Unobase::resumoFotos($fotos));
+            Unobase::sincronizarFotos(); // o conector chama registrar() com o resultado
         } catch (ErroUnobase $e) {
-            $ultima = array('ok' => false, 'quando' => time(), 'resumo' => $e->getMessage());
+            self::registrar(array('erro' => $e->getMessage()));
         }
-        update_option(self::OPCAO_ULTIMA, $ultima, false);
 
-        return $ultima;
+        return (array) self::ultima();
+    }
+
+    /** Guarda o resultado da sincronização (do cron, do botão ou a feita na hora) para a tela do plugin. */
+    public static function registrar(array $resultado): void
+    {
+        update_option(self::OPCAO_ULTIMA, isset($resultado['erro'])
+            ? array('ok' => false, 'quando' => time(), 'resumo' => (string) $resultado['erro'])
+            : array('ok' => !$resultado['falhas'], 'quando' => time(), 'resumo' => Unobase::resumoFotos($resultado)), false);
     }
 
     public static function ultima(): ?array

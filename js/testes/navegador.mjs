@@ -1,10 +1,14 @@
 // Teste dos componentes num Chromium de verdade, contra o site de exemplo (exemplos/php) ligado a um Unobase.
-//   BASE=http://127.0.0.1:8099 CHROMIUM=/caminho/do/chrome [FOTOS=/pasta] node testes/navegador.mjs
+//   BASE=http://127.0.0.1:8099 CHROMIUM=/caminho/do/chrome [FOTOS=/pasta] [RESOLVER='MAP *.test 127.0.0.1'] node testes/navegador.mjs
+// RESOLVER: para as fotos servidas por sites de teste sem DNS (ex.: *.test).
 import { chromium } from 'playwright-core';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:8099';
 const FOTOS = process.env.FOTOS || '';
-const navegador = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
+const navegador = await chromium.launch({
+  executablePath: process.env.CHROMIUM || undefined,
+  args: process.env.RESOLVER ? [`--host-resolver-rules=${process.env.RESOLVER}`] : [],
+});
 let falhas = 0;
 
 async function teste(nome, corpo) {

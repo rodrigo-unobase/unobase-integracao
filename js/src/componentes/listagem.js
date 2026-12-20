@@ -215,7 +215,7 @@ listagem.html = (T) => `
       <article class="unb-card unb-cartao ${T.card}" :class="!u.livre && 'unb-cartao-locado'">
         <div class="unb-cartao-topo">
           <a class="unb-card-imagem" :href="linkUnidade(u)" :tabindex="linkUnidade(u) ? 0 : -1">
-            <img x-show="u.imagem" :src="u.imagem" :alt="'Foto do imóvel ' + u.referencia" loading="lazy">
+            <img x-show="u.imagem" :src="u.imagem" @error="u.imagem = null" :alt="'Foto do imóvel ' + u.referencia" loading="lazy">
             <span class="unb-sem-foto" x-show="!u.imagem">Foto do imóvel</span>
           </a>
           <span class="unb-cartao-selo" :class="u.livre ? '${T.seloDisponivel}' : '${T.seloLocado}'" x-text="u.livre ? 'DISPONÍVEL' : 'LOCADO'"></span>

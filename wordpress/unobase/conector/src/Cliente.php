@@ -16,6 +16,18 @@ final class Cliente
 
     const TEMPO_LIMITE = 10;
 
+    /** Aviso do Unobase em toda resposta (chave com a permissão Fotos): quantas fotos o site ainda precisa baixar ou apagar. */
+    const CABECALHO_FOTOS = 'x-unobase-fotos-pendentes';
+
+    /** Versão das galerias (capa, ordem, fotos) em toda resposta: mudou = a cópia guardada do catálogo deixa de valer. */
+    const CABECALHO_VERSAO_FOTOS = 'x-unobase-fotos-versao';
+
+    /** Endereço do ponto local deste site, enviado em cada chamada para o Unobase avisar quando a galeria mudar. */
+    const CABECALHO_AVISO = 'X-Unobase-Aviso';
+
+    /** Prazo do aviso do Unobase (hora dele ± isto) e de guarda do nonce. */
+    const AVISO_SEGUNDOS = 300;
+
     /** Baixar uma foto (a original pode ter alguns MB). */
     const TEMPO_LIMITE_ARQUIVO = 120;
 
@@ -34,6 +46,15 @@ final class Cliente
     /** @var string|null origem da última resposta: api, cache, cache_validado ou copia_antiga */
     private $origem;
 
+    /** @var callable|null chamado quando o Unobase avisa que há fotos para o site baixar ou apagar */
+    private $aoAvisarFotos;
+
+    /** @var string endereço do ponto local (vazio = o Unobase não avisa este site; só a fila e o cron) */
+    private $avisoUrl = '';
+
+    /** @var bool o aviso já foi repassado nesta requisição */
+    private $fotosAvisadas = false;
+
     public function __construct(string $endereco, string $chave, Cache $cache, ?Transporte $transporte = null)
     {
         $this->endereco = rtrim($endereco, '/');
@@ -51,7 +72,7 @@ final class Cliente
     {
         $caminho = '/api/v1/' . ltrim($caminho, '/');
         $consulta = Assinatura::consultaCanonica(http_build_query($consulta, '', '&', PHP_QUERY_RFC3986));
-        $chaveCache = 'unobase:' . Chave::id($this->chave) . ':' . $caminho . '?' . $consulta;
+        $chaveCache = 'unobase:' . Chave::id($this->chave) . ':' . $this->geracao() . ':' . $caminho . '?' . $consulta;
         $guardado = $this->cache->ler($chaveCache);
         $agora = time();
 
@@ -61,11 +82,16 @@ final class Cliente
             return $this->decodificar($guardado['corpo']);
         }
 
-        $cabecalhos = Assinatura::cabecalhos($this->chave, $caminho, $consulta) + array('Accept' => 'application/json');
+        $cabecalhos = Assinatura::cabecalhos($this->chave, $caminho, $consulta) + $this->extras() + array('Accept' => 'application/json');
         if ($guardado && !empty($guardado['etag'])) {
             $cabecalhos['If-None-Match'] = $guardado['etag'];
         }
         $resposta = $this->transporte->get($this->endereco . $caminho . ($consulta !== '' ? '?' . $consulta : ''), $cabecalhos, self::TEMPO_LIMITE);
+        if ($this->conferirAvisoFotos($resposta)) {
+            // A galeria mudou (capa, ordem, fotos): esta resposta vale (num 304, a cópia dela também) e vai para a
+            // geração nova; as outras cópias guardadas deixam de valer.
+            $chaveCache = 'unobase:' . Chave::id($this->chave) . ':' . $this->geracao() . ':' . $caminho . '?' . $consulta;
+        }
         $status = $resposta['status'];
         $prazo = self::prazo(isset($resposta['cabecalhos']['cache-control']) ? $resposta['cabecalhos']['cache-control'] : '');
 
@@ -116,7 +142,7 @@ final class Cliente
         $caminho = '/api/v1/' . ltrim($caminho, '/');
         $corpo = (string) json_encode((object) $dados, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $cabecalhos = Assinatura::cabecalhos($this->chave, $caminho, '', null, null, 'POST', $corpo)
-            + array('Accept' => 'application/json', 'Content-Type' => 'application/json');
+            + $this->extras() + array('Accept' => 'application/json', 'Content-Type' => 'application/json');
         $resposta = $this->transporte->post($this->endereco . $caminho, $cabecalhos, $corpo, self::TEMPO_LIMITE);
         if ($resposta['status'] !== 200) {
             throw $this->erro($resposta);
@@ -138,7 +164,7 @@ final class Cliente
         $consulta = Assinatura::consultaCanonica(http_build_query($consulta, '', '&', PHP_QUERY_RFC3986));
         $resposta = $this->transporte->get(
             $this->endereco . $caminho . ($consulta !== '' ? '?' . $consulta : ''),
-            Assinatura::cabecalhos($this->chave, $caminho, $consulta),
+            Assinatura::cabecalhos($this->chave, $caminho, $consulta) + $this->extras(),
             self::TEMPO_LIMITE_ARQUIVO
         );
         if ($resposta['status'] !== 200) {
@@ -147,6 +173,102 @@ final class Cliente
         $this->origem = 'api';
 
         return array('corpo' => $resposta['corpo'], 'cabecalhos' => $resposta['cabecalhos']);
+    }
+
+    /**
+     * $acao é chamada (uma vez por requisição) quando uma resposta do Unobase avisa que há fotos para o site baixar
+     * ou apagar (cabeçalho X-Unobase-Fotos-Pendentes maior que zero). O Unobase::api() liga isto à sincronização.
+     */
+    public function aoAvisarFotos(?callable $acao): void
+    {
+        $this->aoAvisarFotos = $acao;
+    }
+
+    /** O endereço do ponto local deste site (absoluto), para o Unobase avisar na hora quando a galeria mudar. */
+    public function informarAviso(string $url): void
+    {
+        $this->avisoUrl = preg_match('#^https?://[^\s]+$#i', $url) && strlen($url) <= 255 ? $url : '';
+    }
+
+    /**
+     * Confere o aviso do Unobase (os parâmetros do GET ?r=aviso): é desta chave, está no prazo, o nonce é novo e a
+     * assinatura confere. Devolve o evento (ex.: fotos) ou null.
+     */
+    public function conferirAviso(array $get): ?string
+    {
+        $texto = function ($nome) use ($get) {
+            return isset($get[$nome]) && is_string($get[$nome]) ? $get[$nome] : '';
+        };
+        $evento = $texto('evento');
+        $tempo = $texto('t');
+        $nonce = $texto('n');
+        if (!Chave::valida($this->chave) || !hash_equals(Chave::id($this->chave), $texto('chave'))
+            || !preg_match('/^[a-z_]{1,30}$/', $evento) || !ctype_digit($tempo) || abs(time() - (int) $tempo) > self::AVISO_SEGUNDOS
+            || !preg_match('/^[a-f0-9]{32}$/', $nonce)) {
+            return null;
+        }
+        $esperada = Assinatura::assinarAviso(Chave::separar($this->chave)['segredo'], $evento, (int) $tempo, $nonce);
+        if (!hash_equals($esperada, $texto('a'))) {
+            return null;
+        }
+        $marca = 'unobase:' . Chave::id($this->chave) . ':aviso:' . $nonce;
+        if ($this->cache->ler($marca)) {
+            return null; // aviso repetido
+        }
+        $this->cache->gravar($marca, array('t' => time()), self::AVISO_SEGUNDOS * 2);
+
+        return $evento;
+    }
+
+    /**
+     * Descarta as cópias guardadas das respostas (todas passam a valer como vencidas): usado depois de sincronizar as
+     * fotos, para a página da unidade mostrar as fotos novas na próxima visita.
+     */
+    public function renovarCache(): void
+    {
+        $this->cache->gravar($this->chaveGeracao(), array('n' => $this->geracao() + 1), 30 * 86400);
+    }
+
+    private function extras(): array
+    {
+        return $this->avisoUrl !== '' ? array(self::CABECALHO_AVISO => $this->avisoUrl) : array();
+    }
+
+    private function geracao(): int
+    {
+        $guardado = $this->cache->ler($this->chaveGeracao());
+
+        return $guardado && isset($guardado['n']) ? (int) $guardado['n'] : 0;
+    }
+
+    private function chaveGeracao(): string
+    {
+        return 'unobase:' . Chave::id($this->chave) . ':geracao';
+    }
+
+    /** @return bool true quando a versão das galerias mudou e o cache foi renovado */
+    private function conferirAvisoFotos(array $resposta): bool
+    {
+        $pendentes = isset($resposta['cabecalhos'][self::CABECALHO_FOTOS]) ? (int) $resposta['cabecalhos'][self::CABECALHO_FOTOS] : 0;
+        if ($pendentes > 0 && $this->aoAvisarFotos && !$this->fotosAvisadas) {
+            $this->fotosAvisadas = true;
+            call_user_func($this->aoAvisarFotos, $pendentes);
+        }
+
+        $versao = isset($resposta['cabecalhos'][self::CABECALHO_VERSAO_FOTOS]) ? (string) $resposta['cabecalhos'][self::CABECALHO_VERSAO_FOTOS] : '';
+        if ($versao === '') {
+            return false;
+        }
+        $chave = 'unobase:' . Chave::id($this->chave) . ':fotos:versao';
+        $anterior = $this->cache->ler($chave);
+        if ($anterior && isset($anterior['v']) && $anterior['v'] === $versao) {
+            return false;
+        }
+        // Mudou, ou é a primeira vez (as cópias guardadas antes não sabem de que versão são): renova o cache.
+        $this->cache->gravar($chave, array('v' => $versao), 30 * 86400);
+        $this->renovarCache();
+
+        return true;
     }
 
     /** De onde veio a última resposta: api, cache, cache_validado ou copia_antiga. */

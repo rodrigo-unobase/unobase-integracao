@@ -74,6 +74,9 @@ arquivo: o conector lê as duas quando `endereco` e `chave` não vêm em `config
 | `fotos_pasta`, `fotos_url` | variáveis `UNOBASE_FOTOS_PASTA`, `UNOBASE_FOTOS_URL` | Pasta pública onde o site guarda as fotos cadastradas no Unobase e o endereço dela ([Fotos](#fotos-cadastradas-no-unobase)) |
 | `fotos_originais` | `{fotos_pasta}/../unobase-originais` | Pasta das originais (sem marca d'água). Precisa ficar **fora** da pasta pública |
 | `fotos_destino` | nenhum | Outro lugar para as fotos (S3, CDN): um objeto que implementa `Unobase\Conector\DestinoFotos` |
+| `fotos_na_hora` | `true` | Baixar as fotos assim que o Unobase avisa, no fim da requisição do visitante. `false`: só pelo cron |
+| `fotos_registro` | nenhum | Função chamada com o resultado de cada sincronização (para registrar num log ou mostrar numa tela) |
+| `aviso_url` | o endereço da página + `rota` | Endereço completo do ponto local que o Unobase chama quando a galeria muda. Informe só se o site estiver atrás de um proxy que muda o endereço |
 
 ## 3. Crie o ponto local
 
@@ -219,13 +222,29 @@ Foto excluída no Unobase é apagada do site na sincronização seguinte. A orde
        'fotos_originais' => '/var/www/site/privado/unobase-originais', // fora da pasta pública
    ));
    ```
-3. Agende a sincronização a cada 5 minutos no cron do servidor do site:
+3. Pronto: **as fotos chegam sozinhas, na hora.** Assim que a imobiliária envia, exclui, troca a capa ou muda a
+   ordem, o Unobase **chama o ponto local do site** (`unobase.php?r=aviso&...`, assinado com a chave; o site confere a
+   assinatura e responde na hora). O conector então baixa as fotos e descarta a cópia guardada dos dados: na
+   próxima página aberta, a unidade já aparece com as fotos e a capa novas. Não precisa configurar nada: o conector
+   informa ao Unobase o endereço do ponto local (cabeçalho `X-Unobase-Aviso`) em cada chamada.
+
+   O aviso não leva dados nem abre outro caminho: com ele o site só busca a fila de fotos pela API, como sempre.
+   Se o aviso não chegar (site fora do ar, firewall), nada se perde: toda resposta do Unobase também diz se há
+   fotos para baixar (cabeçalho `X-Unobase-Fotos-Pendentes`; a unidade traz `fotos_pendentes`) e o conector baixa
+   depois de entregar a página ao visitante. Uma sincronização por vez; se chegar um aviso durante uma, ela dá mais
+   uma volta na fila.
+
+   **Capa e ordem** são definidas no Unobase (a capa vem em `imagem` e primeiro em `imagens`). Além do aviso, toda
+   resposta traz a versão das galerias (cabeçalho `X-Unobase-Fotos-Versao`): quando ela muda, o conector descarta a
+   cópia guardada do catálogo.
+
+   **Reserva (opcional), para site com pouca visita:** o cron a cada 5 minutos.
    ```
    */5 * * * * php /var/www/site/unobase/bin/unobase-sincronizar /var/www/site/unobase-config.php
    ```
    O arquivo do argumento é o que chama `Unobase::configurar(...)` (sem ele, valem as variáveis de ambiente). Com
    Composer: `vendor/bin/unobase-sincronizar`. O **Testar conexão** também sincroniza e mostra o resultado no passo
-   *Fotos*.
+   *Fotos*. Para não sincronizar durante as visitas, use `'fotos_na_hora' => false` (aí o cron é obrigatório).
 
 As fotos ficam em `{fotos_pasta}/unidades/{id}/` e `{fotos_pasta}/empreendimentos/{id}/`. A **original** (sem marca, no
 tamanho em que foi enviada) fica em `fotos_originais`, com o prefixo `original-`: ela não aparece no site; serve para

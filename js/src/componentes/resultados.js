@@ -77,7 +77,7 @@ resultados.html = (T) => `
     <template x-for="u in lista()" :key="u.id">
       <article class="unb-card ${T.card}">
         <a class="unb-card-imagem" :href="linkUnidade(u)" :tabindex="linkUnidade(u) ? 0 : -1">
-          <img x-show="u.imagem" :src="u.imagem" :alt="u.titulo || u.referencia" loading="lazy">
+          <img x-show="u.imagem" :src="u.imagem" @error="u.imagem = null" :alt="u.titulo || u.referencia" loading="lazy">
           <span class="unb-sem-foto" x-show="!u.imagem">Sem foto</span>
         </a>
         <div class="${T.cardCorpo}">

@@ -29,6 +29,14 @@ export function galeria(opcoes = {}) {
       this.carregando = false;
     },
 
+    // Foto que não abre (ex.: excluída no Unobase e já apagada do site antes de os dados renovarem) sai da galeria.
+    descartar(src) {
+      const atual = this.u.imagens[this.foto];
+      this.u.imagens = this.u.imagens.filter((s) => s !== src);
+      const i = this.u.imagens.indexOf(atual);
+      this.foto = i >= 0 ? i : 0;
+    },
+
     mover(passo) {
       const total = this.u.imagens.length;
       this.foto = (this.foto + passo + total) % total;
@@ -63,14 +71,14 @@ galeria.html = (T) => `
       </div>
       <div x-show="u.imagens.length">
         <div class="unb-galeria-principal">
-          <img :src="u.imagens[foto]" :alt="(u.titulo || u.referencia) + ', foto ' + (foto + 1)">
+          <img :src="u.imagens[foto]" @error="descartar(u.imagens[foto])" :alt="(u.titulo || u.referencia) + ', foto ' + (foto + 1)">
           <button type="button" class="unb-galeria-seta unb-anterior" x-show="u.imagens.length > 1" @click="mover(-1)" aria-label="Foto anterior">‹</button>
           <button type="button" class="unb-galeria-seta unb-proxima" x-show="u.imagens.length > 1" @click="mover(1)" aria-label="Próxima foto">›</button>
           <span class="unb-galeria-contador" x-text="(foto + 1) + ' / ' + u.imagens.length"></span>
         </div>
         <div class="unb-miniaturas" x-show="u.imagens.length > 1">
           <template x-for="(src, i) in u.imagens" :key="i">
-            <button type="button" @click="foto = i" :aria-current="foto === i" :aria-label="'Foto ' + (i + 1)"><img :src="src" alt="" loading="lazy"></button>
+            <button type="button" @click="foto = i" :aria-current="foto === i" :aria-label="'Foto ' + (i + 1)"><img :src="src" @error="descartar(src)" alt="" loading="lazy"></button>
           </template>
         </div>
       </div>

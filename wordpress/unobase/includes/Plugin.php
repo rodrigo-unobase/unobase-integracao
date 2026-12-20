@@ -43,6 +43,8 @@ final class Plugin
             'cache' => new CacheTransient(),
             'transporte' => new TransporteWp(),
             'fotos_destino' => Opcoes::get('fotos') ? new DestinoMidia() : null,
+            // As fotos chegam na hora (o Unobase avisa em cada resposta); o resultado aparece na tela do plugin.
+            'fotos_registro' => array(Fotos::class, 'registrar'),
         ));
     }
 

@@ -3,7 +3,7 @@
  * Plugin Name:       Unobase Imóveis
  * Plugin URI:        https://unobase.com.br
  * Description:       Mostra no site as unidades, os dias livres e os preços da imobiliária no Unobase Imóveis: busca, listagem, mapa de ocupação, calendário, preço e galeria, por shortcodes.
- * Version:           1.1.0
+ * Version:           1.2.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            Unobase
@@ -13,7 +13,7 @@
 
 defined('ABSPATH') || exit;
 
-define('UNOBASE_WP_VERSAO', '1.1.0');
+define('UNOBASE_WP_VERSAO', '1.2.0');
 define('UNOBASE_WP_ARQUIVO', __FILE__);
 define('UNOBASE_WP_PASTA', __DIR__);
 

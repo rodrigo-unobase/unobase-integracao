@@ -17,7 +17,7 @@ namespace Unobase\Conector;
  */
 final class Unobase
 {
-    const VERSAO = '1.1.0';
+    const VERSAO = '1.2.0';
 
     const TEMAS = array('tailwind', 'bootstrap4', 'bootstrap5');
 
@@ -33,6 +33,15 @@ final class Unobase
     /** @var Cliente|null */
     private static $cliente;
 
+    /** @var bool a sincronização das fotos já foi agendada para o fim desta requisição */
+    private static $fotosAgendadas = false;
+
+    /** @var bool a agendada veio do aviso do Unobase (não espera o intervalo mínimo) */
+    private static $fotosForcadas = false;
+
+    /** Intervalo mínimo entre duas sincronizações disparadas pelo aviso do Unobase. */
+    const FOTOS_INTERVALO = 30;
+
     /**
      * Opções (todas opcionais):
      *  - endereco: endereço da imobiliária no Unobase (padrão: variável de ambiente UNOBASE_ENDERECO);
@@ -47,6 +56,13 @@ final class Unobase
      *  - fotos_pasta, fotos_url: para a imobiliária cadastrar as fotos no Unobase e o site guardá-las (pasta pública
      *    do site e o endereço dela; veja sincronizarFotos). fotos_originais: pasta das originais, fora da pública
      *    (padrão: {fotos_pasta}/../unobase-originais). fotos_destino: outro DestinoFotos no lugar da pasta.
+     *    As fotos são baixadas na hora: toda resposta do Unobase avisa se há fotos novas, e o conector sincroniza
+     *    depois de entregar a página (fotos_na_hora: false desliga; aí só o cron). fotos_registro: função chamada com o
+     *    resultado de cada sincronização (o plugin do WordPress guarda para mostrar na tela).
+     *    Além disso, o Unobase avisa o site assim que a galeria muda (foto nova, excluída, capa, ordem): ele chama o
+     *    ponto local (rota?r=aviso, assinado com a chave) e o site baixa e renova o cache na hora, sem esperar visita.
+     *  - aviso_url: endereço completo do ponto local que o Unobase chama (padrão: o endereço desta página + rota;
+     *    informe quando o site estiver atrás de um proxy que muda o endereço).
      */
     public static function configurar(array $opcoes = array()): void
     {
@@ -68,9 +84,14 @@ final class Unobase
             'fotos_url' => isset($opcoes['fotos_url']) ? (string) $opcoes['fotos_url'] : (string) getenv('UNOBASE_FOTOS_URL'),
             'fotos_originais' => isset($opcoes['fotos_originais']) ? (string) $opcoes['fotos_originais'] : (string) getenv('UNOBASE_FOTOS_ORIGINAIS'),
             'fotos_destino' => isset($opcoes['fotos_destino']) && $opcoes['fotos_destino'] instanceof DestinoFotos ? $opcoes['fotos_destino'] : null,
+            'fotos_na_hora' => isset($opcoes['fotos_na_hora']) ? (bool) $opcoes['fotos_na_hora'] : true,
+            'fotos_registro' => isset($opcoes['fotos_registro']) && is_callable($opcoes['fotos_registro']) ? $opcoes['fotos_registro'] : null,
+            'aviso_url' => isset($opcoes['aviso_url']) ? trim((string) $opcoes['aviso_url']) : '',
         );
         self::$config = $config;
         self::$cliente = null;
+        self::$fotosAgendadas = false;
+        self::$fotosForcadas = false;
     }
 
     public static function config(string $nome)
@@ -87,6 +108,12 @@ final class Unobase
         if (!self::$cliente) {
             self::$cliente = new Cliente(self::$config['endereco'], self::$config['chave'],
                 self::$config['cache'] ?: new CacheArquivo(self::$config['pasta_cache']), self::transporte());
+            if (self::$config['fotos_na_hora'] && self::fotosConfiguradas()) {
+                self::$cliente->aoAvisarFotos(function () {
+                    self::agendarFotos();
+                });
+                self::$cliente->informarAviso(self::avisoUrl());
+            }
         }
 
         return self::$cliente;
@@ -111,7 +138,43 @@ final class Unobase
 
     public static function proxy(): Proxy
     {
-        return new Proxy(self::api(), self::pastaArquivos(), (bool) self::config('sessao'));
+        return new Proxy(self::api(), self::pastaArquivos(), (bool) self::config('sessao'), function ($evento) {
+            self::receberAviso($evento);
+        });
+    }
+
+    /** O Unobase avisou que a galeria mudou: as cópias guardadas deixam de valer e as fotos descem em seguida. */
+    public static function receberAviso(string $evento): void
+    {
+        self::api()->renovarCache();
+        if (self::fotosConfiguradas()) {
+            self::agendarFotos(true);
+        }
+    }
+
+    /**
+     * O endereço completo do ponto local, para o Unobase avisar (vazio = não avisa; fica a fila e o cron). Vem de
+     * aviso_url, da rota (se já for completa, como no WordPress) ou do endereço da página atual + rota.
+     */
+    public static function avisoUrl(): string
+    {
+        self::exigirConfiguracao();
+        if (self::$config['aviso_url'] !== '') {
+            return self::$config['aviso_url'];
+        }
+        $rota = (string) self::$config['rota'];
+        if (preg_match('#^https?://#i', $rota)) {
+            return $rota;
+        }
+        $host = isset($_SERVER['HTTP_HOST']) ? (string) $_SERVER['HTTP_HOST'] : '';
+        if (PHP_SAPI === 'cli' || !preg_match('/^[a-z0-9.-]+(:\d+)?$/i', $host)) {
+            return '';
+        }
+        $https = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+            || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string) $_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
+            || (isset($_SERVER['SERVER_PORT']) && (string) $_SERVER['SERVER_PORT'] === '443');
+
+        return ($https ? 'https' : 'http') . '://' . strtolower($host) . '/' . ltrim($rota, '/');
     }
 
     /**
@@ -208,8 +271,89 @@ final class Unobase
         }
         $destino = self::$config['fotos_destino']
             ?: new DestinoPasta(self::$config['fotos_pasta'], self::$config['fotos_url'], self::$config['fotos_originais'] ?: null);
+        $resultado = (new Fotos(self::api(), $destino))->sincronizar($limite);
+        if ($resultado['baixadas'] || $resultado['apagadas']) {
+            self::api()->renovarCache(); // a página da unidade mostra as fotos novas na próxima visita
+        }
+        if (self::$config['fotos_registro']) {
+            call_user_func(self::$config['fotos_registro'], $resultado);
+        }
 
-        return (new Fotos(self::api(), $destino))->sincronizar($limite);
+        return $resultado;
+    }
+
+    /**
+     * O Unobase avisou que há fotos: sincroniza no fim desta requisição, depois de entregar a página ao visitante
+     * (PHP-FPM e LiteSpeed fecham a conexão antes; nos outros, o visitante espera alguns segundos a mais). Uma
+     * sincronização por vez no servidor e no máximo uma a cada FOTOS_INTERVALO segundos.
+     */
+    public static function agendarFotos(bool $forcar = false): void
+    {
+        self::$fotosForcadas = self::$fotosForcadas || $forcar;
+        if (self::$fotosAgendadas) {
+            return;
+        }
+        self::$fotosAgendadas = true;
+        register_shutdown_function(function () {
+            self::sincronizarFotosAgora(self::$fotosForcadas);
+        });
+    }
+
+    /**
+     * @param  bool  $forcar  veio do aviso do Unobase: não espera o intervalo mínimo e, se outra sincronização estiver
+     *                        rodando, pede a ela mais uma volta (a foto pode ter chegado depois de ela ler a fila)
+     * @return array|null o resultado, ou null quando não rodou (outra em andamento, intervalo mínimo ou erro)
+     */
+    public static function sincronizarFotosAgora(bool $forcar = false): ?array
+    {
+        $cache = self::$config['cache'] ?: new CacheArquivo(self::$config['pasta_cache']);
+        $marca = 'unobase:' . Chave::id(self::$config['chave']) . ':fotos:ultima';
+        $repetir = 'unobase:' . Chave::id(self::$config['chave']) . ':fotos:repetir';
+        $ultima = $cache->ler($marca);
+        if (!$forcar && $ultima && isset($ultima['t']) && time() - (int) $ultima['t'] < self::FOTOS_INTERVALO) {
+            return null;
+        }
+        $trava = @fopen(rtrim(sys_get_temp_dir(), '/\\') . '/unobase-fotos-' . substr(sha1(self::$config['endereco'] . Chave::id(self::$config['chave'])), 0, 12) . '.lock', 'c');
+        if (!$trava || !flock($trava, LOCK_EX | LOCK_NB)) {
+            if ($forcar) {
+                $cache->gravar($repetir, array('sim' => 1), 600);
+            }
+
+            return null; // outra requisição já está sincronizando
+        }
+        try {
+            $cache->gravar($marca, array('t' => time()), self::FOTOS_INTERVALO * 2);
+            if (PHP_SAPI !== 'cli') {
+                ignore_user_abort(true);
+                if (function_exists('fastcgi_finish_request')) {
+                    fastcgi_finish_request();
+                } elseif (function_exists('litespeed_finish_request')) {
+                    litespeed_finish_request();
+                }
+            }
+            @set_time_limit(300);
+            $cache->gravar($repetir, array('sim' => 0), 600);
+            $resultado = self::sincronizarFotos();
+            for ($volta = 0; $volta < 3; $volta++) {
+                $pedido = $cache->ler($repetir);
+                if (!$pedido || empty($pedido['sim'])) {
+                    break;
+                }
+                $cache->gravar($repetir, array('sim' => 0), 600);
+                $resultado = self::sincronizarFotos();
+            }
+
+            return $resultado;
+        } catch (\Throwable $e) {
+            if (self::$config['fotos_registro']) {
+                call_user_func(self::$config['fotos_registro'], array('erro' => $e->getMessage()));
+            }
+
+            return null;
+        } finally {
+            flock($trava, LOCK_UN);
+            fclose($trava);
+        }
     }
 
     /** "2 baixadas, 1 apagada..." para mostrar ao freelancer. */

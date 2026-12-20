@@ -5,7 +5,8 @@ namespace Unobase\Conector;
 /**
  * O ponto local que os componentes do navegador chamam (ex.: /unobase.php?r=disponibilidade&entrada=...). Só leitura,
  * só as rotas e parâmetros de Rotas; a chave nunca sai do servidor. Também entrega os arquivos dos componentes
- * (r=arquivo) e guarda o estado da busca na sessão (r=estado, POST).
+ * (r=arquivo), guarda o estado da busca na sessão (r=estado, POST) e recebe o aviso assinado do Unobase quando a
+ * galeria muda (r=aviso: o site baixa as fotos e renova o cache na hora).
  * Problemas de chave, plano ou conexão não são mostrados ao visitante: ele vê "indisponível", e o detalhe vai para o
  * log do PHP (error_log) e para o Testar conexão.
  */
@@ -30,11 +31,15 @@ final class Proxy
     /** @var bool */
     private $sessao;
 
-    public function __construct(Cliente $cliente, string $pastaArquivos, bool $sessao)
+    /** @var callable|null recebe o evento do aviso do Unobase */
+    private $aoAviso;
+
+    public function __construct(Cliente $cliente, string $pastaArquivos, bool $sessao, ?callable $aoAviso = null)
     {
         $this->cliente = $cliente;
         $this->pastaArquivos = $pastaArquivos;
         $this->sessao = $sessao;
+        $this->aoAviso = $aoAviso;
     }
 
     /**
@@ -49,6 +54,9 @@ final class Proxy
         }
         if ($rota === 'estado') {
             return $this->estado($metodo, $corpo, $origem, $host);
+        }
+        if ($rota === 'aviso') {
+            return $this->aviso($get);
         }
         if ($metodo !== 'GET' && $metodo !== 'HEAD') {
             return $this->json(405, array('erro' => array('codigo' => 'metodo_nao_permitido', 'mensagem' => 'Só leitura.')));
@@ -87,6 +95,21 @@ final class Proxy
 
         return $this->json(503, array('erro' => array('codigo' => 'indisponivel', 'mensagem' => 'As informações estão indisponíveis no momento. Tente de novo em instantes.')),
             array('Retry-After' => '60'));
+    }
+
+    /** O Unobase avisou (galeria mudou): confere a assinatura, responde na hora e o trabalho fica para depois. */
+    private function aviso(array $get): array
+    {
+        $evento = $this->cliente->conferirAviso($get);
+        if ($evento === null) {
+            return $this->json(401, array('erro' => array('codigo' => 'aviso_invalido', 'mensagem' => 'Aviso não reconhecido.')),
+                array('Cache-Control' => 'no-store'));
+        }
+        if ($this->aoAviso) {
+            call_user_func($this->aoAviso, $evento);
+        }
+
+        return $this->json(200, array('ok' => true), array('Cache-Control' => 'no-store'));
     }
 
     private function arquivo(string $nome): array

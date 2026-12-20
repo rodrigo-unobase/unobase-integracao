@@ -238,6 +238,35 @@ teste('fotos: vão para a Biblioteca de mídia, a original fica protegida e o Un
     }
 });
 
+teste('fotos na hora: a visita recebe o aviso do Unobase e a sincronização no fim da chamada guarda o resultado na tela', function () {
+    $uploads = fotosLigadas();
+    try {
+        $GLOBALS['wp_teste']['http'][] = array('response' => array('code' => 200),
+            'headers' => array('Cache-Control' => 'private, max-age=60', 'X-Unobase-Fotos-Pendentes' => '1'), 'body' => json_encode(array('id' => 12, 'imagens' => array())));
+        igual(200, Rest::atender(new WP_REST_Request(array('r' => 'unidade', 'id' => '12')))->get_status());
+        $agendadas = new ReflectionProperty(Unobase\Conector\Unobase::class, 'fotosAgendadas');
+        if (PHP_VERSION_ID < 80100) {
+            $agendadas->setAccessible(true);
+        }
+        confere($agendadas->getValue(), 'a visita não agendou a sincronização');
+
+        apiResponde(200, array('fotos' => array(array(
+            'id' => 7, 'acao' => 'enviar', 'tipo' => 'unidade', 'unidade_id' => 12,
+            'foto' => array('nome' => 'sala.jpg', 'sha256' => hash('sha256', 'JPG')),
+            'original' => array('nome' => 'original-sala.png', 'sha256' => hash('sha256', 'PNG')),
+        ))), 'no-store');
+        apiArquivo('JPG');
+        apiArquivo('PNG');
+        apiResponde(200, array('situacao' => 'entregue'), 'no-store');
+        $r = Unobase\Conector\Unobase::sincronizarFotosAgora();
+        igual(1, $r['baixadas']);
+        $ultima = UnobaseWp\Fotos::ultima();
+        confere($ultima && $ultima['ok'] && strpos($ultima['resumo'], '1 baixada') === 0, 'resultado na tela: ' . json_encode($ultima));
+    } finally {
+        apagarUploads($uploads);
+    }
+});
+
 teste('fotos: o WP-Cron agenda a cada 5 minutos só com a opção ligada', function () {
     reiniciar();
     UnobaseWp\Fotos::agendar();
